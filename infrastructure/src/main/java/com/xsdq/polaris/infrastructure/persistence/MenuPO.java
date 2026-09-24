@@ -1,5 +1,6 @@
 package com.xsdq.polaris.infrastructure.persistence;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -23,17 +24,19 @@ public class MenuPO {
   private String redirect;
   private Short type;
   private Integer sort;
+  @TableField(value = "icon_path")
   private String iconPath;
   private String title;
-  @Deprecated private Short status;
-  private String url;
-  private String method;
   private Boolean cacheable;
   private Boolean hidden;
+  @TableField(value = "hide_header")
   private Boolean hiddenHeader;
-  private Boolean hiddenChildren;
+  @TableField(value = "hide_children_in_menu")
+  private Boolean hiddenChildrenInMenu;
   private String target;
   private String remark;
+  private String url;
+  private String method;
   private Long permissionId;
   private LocalDateTime createTime;
   private LocalDateTime updateTime;

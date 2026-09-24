@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.TenantMenuMapper">
+
+    <resultMap id="TenantMenuPOMapping" type="com.xsdq.polaris.infrastructure.persistence.TenantMenuPO">
+        <id column="tenant_id" property="tenantId" jdbcType="BIGINT" />
+        <id column="menu_id" property="menuId" jdbcType="BIGINT" />
+        <result column="status" property="status" jdbcType="TINYINT" />
+        <result column="create_by" property="createBy" jdbcType="BIGINT" />
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
+        <result column="update_by" property="updateBy" jdbcType="BIGINT" />
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP" />
+    </resultMap>
+
+    <sql id="TenantMenuPOFullColumns">
+        tenant_id, menu_id, status, create_by, create_time, update_by, update_time
+    </sql>
+
+	<select id="selectByPrimaryKey" resultMap="TenantMenuPOMapping">
+        select <include refid="TenantMenuPOFullColumns" />
+        from tenant_menu_relations
+        where tenant_id=#{tenantId}
+        and menu_id=#{menuId}
+    </select>
+
+    <select id="selectListByTenantId" resultMap="TenantMenuPOMapping">
+        select <include refid="TenantMenuPOFullColumns" />
+        from tenant_menu_relations
+        where tenant_id=#{tenantId}
+    </select>
+
+    <update id="updateEntity" parameterType="com.xsdq.polaris.infrastructure.persistence.TenantMenuPO">
+        UPDATE tenant_menu_relations
+        <set>
+            <if test="entity.status != null">
+                status=#{entity.status}
+            </if>
+        </set>
+        <where>
+            tenant_id=#{entity.tenantId} and menu_id=#{entity.menuId}
+        </where>
+    </update>
+
+</mapper>

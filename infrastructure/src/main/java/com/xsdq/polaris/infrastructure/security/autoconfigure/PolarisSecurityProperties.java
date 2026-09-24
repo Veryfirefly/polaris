@@ -36,7 +36,6 @@ public class PolarisSecurityProperties {
     private String signingKey;
     private Duration timeToLive;
     private Duration timeToRefresh;
-    private String headerName;
 
     public SecretKey signingKey() {
       return Keys.hmacShaKeyFor(signingKey.getBytes(StandardCharsets.UTF_8));

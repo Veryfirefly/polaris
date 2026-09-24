@@ -4,7 +4,7 @@ import com.xsdq.polaris.domain.model.role.PermissionId;
 
 import java.time.LocalDateTime;
 
-public class BackendMenu extends AbstractMenu {
+public final class BackendMenu extends AbstractMenu {
 
     private BackendURI backendUri;
     private PermissionId permissionId;
@@ -82,5 +82,11 @@ public class BackendMenu extends AbstractMenu {
                 remark,
                 title
         );
+    }
+
+    public static BackendMenu toBackendMenu(AbstractMenu menu) {
+        if (!menu.isBackendMenu())
+            throw new IllegalStateException("Not a backend menu");
+        return (BackendMenu) menu;
     }
 }

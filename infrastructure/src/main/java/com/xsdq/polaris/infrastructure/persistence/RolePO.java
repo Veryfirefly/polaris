@@ -1,11 +1,11 @@
 package com.xsdq.polaris.infrastructure.persistence;
 
+import java.time.LocalDateTime;
+import java.util.Set;
+
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * @author XiaoYu
@@ -25,6 +25,5 @@ public class RolePO {
   private LocalDateTime createTime;
   private Long updateBy;
   private LocalDateTime updateTime;
-  private List<MenuPO> permissions;
 
 }

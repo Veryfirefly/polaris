@@ -1,16 +1,17 @@
 package com.xsdq.polaris.infrastructure.persistence;
 
+import java.time.LocalDateTime;
+
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-
-import java.time.LocalDateTime;
 
 @Data
 @TableName("users")
 public class UserPO {
 
-  @TableId private Long id;
+  @TableId
+  private Long id;
   private String account;
   private String password;
   private String nickname;
@@ -24,4 +25,5 @@ public class UserPO {
   private LocalDateTime createTime;
   private Long updateBy;
   private LocalDateTime updateTime;
+
 }

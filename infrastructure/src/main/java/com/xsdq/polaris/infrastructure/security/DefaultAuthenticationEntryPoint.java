@@ -45,7 +45,7 @@ public class DefaultAuthenticationEntryPoint implements AuthenticationEntryPoint
           }
           default -> {
             log.warn("Uncaught authentication exception.", exception);
-            yield Response.unauthorized("认证时发生了无法处理的异常, 请重新登录");
+            yield Response.unauthorized("发生了无法处理的异常, 请稍后再试");
           }
         };
 

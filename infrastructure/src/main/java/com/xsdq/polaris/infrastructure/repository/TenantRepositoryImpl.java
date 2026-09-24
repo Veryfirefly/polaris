@@ -25,6 +25,7 @@ public class TenantRepositoryImpl implements TenantRepository {
         TenantPO tenantPO = tenantMapper.selectById(id.value());
         if (tenantPO == null)
             return Optional.empty();
+
         return Optional.of(TenantAssembler.toDomain(tenantPO));
     }
 
@@ -37,12 +38,13 @@ public class TenantRepositoryImpl implements TenantRepository {
     }
 
     @Override
-    public Tenant save(Tenant tenant) {
-        return null;
+    public void save(Tenant tenant) {
+        TenantPO tenantPO = TenantAssembler.toPO(tenant);
+        tenantMapper.insertOrUpdate(tenantPO);
     }
 
     @Override
-    public void deleteById(TenantId id) {
-
+    public void remove(Tenant tenant) {
+        tenantMapper.deleteById(tenant.getId().value());
     }
 }

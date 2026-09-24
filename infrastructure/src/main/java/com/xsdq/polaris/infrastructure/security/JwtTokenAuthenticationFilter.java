@@ -18,9 +18,9 @@ import java.io.IOException;
  */
 public class JwtTokenAuthenticationFilter extends OncePerRequestFilter {
 
-  private final TokenManager<PolarisUserDetails> tokenManager;
+  private final TokenManager tokenManager;
 
-  public JwtTokenAuthenticationFilter(TokenManager<PolarisUserDetails> tokenManager) {
+  public JwtTokenAuthenticationFilter(TokenManager tokenManager) {
     this.tokenManager = tokenManager;
   }
 

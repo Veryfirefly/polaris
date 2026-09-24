@@ -1,10 +1,10 @@
 package com.xsdq.polaris.domain.model.tenant;
 
-import com.xsdq.polaris.domain.BaseEntity;
-
 import java.time.LocalDateTime;
 import java.util.Objects;
-import java.util.Set;
+
+import com.xsdq.polaris.domain.BaseEntity;
+import com.xsdq.polaris.domain.model.user.UserId;
 
 /**
  * @author XiaoYu
@@ -19,7 +19,8 @@ public class Tenant extends BaseEntity {
   private String contact;
   private String logo;
   private TenantStatus status;
-  private Set<TenantMenu> menus;
+  private UserId adminUserId;
+  private LocalDateTime expireTime;
 
   Tenant(
       TenantId id,
@@ -43,6 +44,14 @@ public class Tenant extends BaseEntity {
 
   public boolean isNormal() {
     return this.status == TenantStatus.NORMAL;
+  }
+
+  public boolean isFrozen() {
+    return this.status == TenantStatus.FROZEN;
+  }
+
+  public boolean isExpired() {
+    return this.status == TenantStatus.EXPIRED;
   }
 
   public void frozen() {

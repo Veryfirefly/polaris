@@ -13,4 +13,12 @@ public enum TenantMenuStatus {
     public short status() {
         return status;
     }
+
+    public static TenantMenuStatus of(short status) {
+        for (TenantMenuStatus tenantMenuStatus : values()) {
+            if (tenantMenuStatus.status == status)
+                return tenantMenuStatus;
+        }
+        return null;
+    }
 }

@@ -59,29 +59,49 @@ CREATE TABLE IF NOT EXISTS menus
 (
     id              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '角色id',
     parent_id       BIGINT                 DEFAULT 0 COMMENT '父级菜单id, 0为顶级菜单',
-    name            VARBINARY(64) NOT NULL COMMENT '菜单唯一标识符',
-    url             VARCHAR(128)           DEFAULT NULL COMMENT '接口路径',
-    method          VARCHAR(8)             DEFAULT NULL COMMENT 'http请求方法, 与url共同组成支持restful请求',
+    name            VARBINARY(64) DEFAULT NULL COMMENT '前端路由菜单唯一标识符, 若component未设置, 则会通过name获取前端组件',
     path            VARCHAR(128)           DEFAULT NULL COMMENT '前端路径',
     component       VARCHAR(128)           DEFAULT NULL COMMENT '菜单组件',
     redirect        VARCHAR(128)           DEFAULT NULL COMMENT '跳转路径',
     type            TINYINT                DEFAULT 0 NOT NULL COMMENT '菜单类型 0: 目录, 1: 菜单, 2: 按钮',
-    `order`         INT                    DEFAULT 0 COMMENT '菜单排序',
-    status          TINYINT       NOT NULL DEFAULT 1 COMMENT '菜单状态 0: 禁用, 1: 启用',
-    permission      VARCHAR(32)            DEFAULT NULL COMMENT '菜单权限',
+    sort            INT                    DEFAULT 0 COMMENT '菜单排序',
     icon_path       VARCHAR(128)           DEFAULT NULL COMMENT '菜单图标路径',
     title           VARCHAR(64)            DEFAULT NULL COMMENT '菜单名称',
     cacheable       TINYINT                DEFAULT 0 CHECK ( cacheable IN (0, 1) ) COMMENT '是否缓存, 0: 否, 1: 是',
     hidden          TINYINT                DEFAULT 0 CHECK ( hidden IN (0, 1) ) COMMENT '是否隐藏菜单, 0: 否, 1: 是',
     hidden_header   TINYINT                DEFAULT 0 CHECK ( hidden_header IN (0, 1) ) COMMENT '隐藏菜单栏, 0: 否, 1: 是',
     hidden_children TINYINT                DEFAULT 0 CHECK ( hidden_children IN (0, 1) ) COMMENT '强制菜单显示为Item而不是SubItem(配合 meta.hidden), 0: 否, 1: 是',
+    url             VARCHAR(128)           DEFAULT NULL COMMENT '接口路径',
+    method          VARCHAR(8)             DEFAULT NULL COMMENT 'http请求方法, 与url共同组成支持restful请求',
+    permission_id   BIGINT                 DEFAULT NULL COMMENT '只有backend api菜单才会与权限关联',
     target          VARCHAR(16)            DEFAULT NULL COMMENT 'html a标签target参数',
     remark          VARCHAR(128)           DEFAULT NULL COMMENT '备注',
     create_time     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time     TIMESTAMP              DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_name (name)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '菜单表';
+
+CREATE TABLE IF NOT EXISTS permissions
+(
+    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '权限id',
+    name        VARBINARY(64) NOT NULL COMMENT '权限名称',
+    code        VARCHAR(32)   NOT NULL COMMENT '权限实体',
+    status      TINYINT       NOT NULL DEFAULT 1 COMMENT '权限状态, 0: 禁用, 1: 开启',
+    description VARBINARY(128)         DEFAULT '' COMMENT '权限功能描述',
+    create_time TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time TIMESTAMP              DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_code (code)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '权限表';
+
+CREATE TABLE IF NOT EXISTS tenant_menu_config
+(
+    tenant_id BIGINT  NOT NULL COMMENT '租户id',
+    menu_id   BIGINT  NOT NULL COMMENT '菜单id',
+    status    TINYINT NOT NULL DEFAULT 1 COMMENT '租户菜单配置表状态, 0: 禁用, 1: 启用',
+    PRIMARY KEY (tenant_id, menu_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '租户菜单配置表';
 
 CREATE TABLE IF NOT EXISTS user_role_relations
 (
@@ -100,6 +120,15 @@ CREATE TABLE IF NOT EXISTS role_menu_relations
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (role_id, menu_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色菜单表关联';
+
+CREATE TABLE IF NOT EXISTS role_permission_relations
+(
+    role_id       BIGINT    NOT NULL COMMENT '角色id',
+    permission_id BIGINT    NOT NULL COMMENT '权限id',
+    create_by     BIGINT    NOT NULL COMMENT '由谁创建的关联',
+    create_time   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (role_id, permission_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色权限表关联';
 
 CREATE TABLE IF NOT EXISTS operation_log
 (

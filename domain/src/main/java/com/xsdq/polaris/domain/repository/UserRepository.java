@@ -23,7 +23,7 @@ public interface UserRepository {
 
   List<User> findAll(TenantId tenantId);
 
-  User update(User user);
+  void save(User user);
 
-  User save(User user);
+  void remove(User user);
 }

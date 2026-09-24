@@ -1,12 +1,12 @@
 package com.xsdq.polaris.domain.repository;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
 import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.model.user.UserId;
-
-import java.util.List;
-import java.util.Optional;
 
 /**
  * @author XiaoYu
@@ -31,16 +31,9 @@ public interface RoleRepository {
    */
   List<Role> findAll(TenantId tenantId);
 
-  /**
-   * 通过指定的用户id，查询当前租户下的该用户拥有哪些角色集合。
-   *
-   * @param tenantId
-   * @param userId
-   * @return
-   */
-  List<Role> findAllByUserId(TenantId tenantId, UserId userId);
+  List<Role> findByIds(Collection<RoleId> ids);
 
-  Role save(Role role);
+  void save(Role role);
 
-  void deleteById(RoleId roleId);
+  void remove(Role role);
 }

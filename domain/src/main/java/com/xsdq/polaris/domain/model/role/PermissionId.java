@@ -20,7 +20,7 @@ public record PermissionId(long value) {
     return Objects.hashCode(value);
   }
 
-  public static PermissionId of(long id) {
-    return new PermissionId(id);
+  public static PermissionId of(long value) {
+    return new PermissionId(value);
   }
 }

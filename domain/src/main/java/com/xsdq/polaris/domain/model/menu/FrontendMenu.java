@@ -2,7 +2,7 @@ package com.xsdq.polaris.domain.model.menu;
 
 import java.time.LocalDateTime;
 
-public class FrontendMenu extends AbstractMenu {
+public final class FrontendMenu extends AbstractMenu {
 
     private MenuName name;
     private String component;
@@ -291,5 +291,11 @@ public class FrontendMenu extends AbstractMenu {
                 remark,
                 title
         );
+    }
+
+    public static FrontendMenu toFrontendMenu(AbstractMenu menu) {
+        if (!menu.isFrontendMenu())
+            throw new IllegalStateException("Not a frontend menu");
+        return (FrontendMenu) menu;
     }
 }

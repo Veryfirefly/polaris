@@ -8,6 +8,7 @@ import com.xsdq.polaris.infrastructure.identity.IdentityGenerator;
 import com.xsdq.polaris.infrastructure.identity.SnowflakeIdentityGenerator;
 import com.xsdq.polaris.infrastructure.identity.VariableLengthHashIdentityGenerator;
 import com.xsdq.polaris.infrastructure.identity.VariableLengthIdentityGenerator;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

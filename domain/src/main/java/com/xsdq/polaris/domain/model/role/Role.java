@@ -1,14 +1,15 @@
 package com.xsdq.polaris.domain.model.role;
 
 
-import com.xsdq.polaris.domain.BaseEntity;
-import com.xsdq.polaris.domain.model.menu.MenuId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+
+import com.xsdq.polaris.common.utils.Util;
+import com.xsdq.polaris.domain.BaseEntity;
+import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.tenant.TenantId;
 
 /**
  * @author XiaoYu
@@ -23,7 +24,7 @@ public class Role extends BaseEntity {
   private String description;
   private RoleStatus status;
   private final Set<PermissionId> permissionIds;
-  private Set<MenuId> menus;
+  private final Set<MenuId> menuIds;
 
   Role(
       RoleId roleId,
@@ -33,6 +34,7 @@ public class Role extends BaseEntity {
       String description,
       RoleStatus status,
       Set<PermissionId> permissionIds,
+      Set<MenuId> menuIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
     this.roleId = roleId;
@@ -41,7 +43,8 @@ public class Role extends BaseEntity {
     this.entity = entity;
     this.description = description;
     this.status = status;
-    this.permissionIds = (permissionIds == null) ? new HashSet<>() : new HashSet<>(permissionIds);
+    this.permissionIds = Util.copyHashSetIfPresent(permissionIds);
+    this.menuIds = (menuIds == null) ? new HashSet<>() : new HashSet<>(menuIds);
     super(createTime, updateTime);
   }
 
@@ -49,34 +52,61 @@ public class Role extends BaseEntity {
     return permissionIds.contains(permissionId);
   }
 
-  public void grant(PermissionId permissionId) {
-    if (!permissionIds.add(permissionId)) throw new IllegalStateException("角色已拥有该权限");
+  public boolean belongsTenant(TenantId tenantId) {
+    return this.tenantId.equals(tenantId);
+  }
+
+  public void grantPermission(PermissionId permissionId) {
+    if (!permissionIds.add(permissionId))
+      throw new IllegalStateException("角色已拥有该权限");
 
     markUpdated();
   }
 
-  public void revoke(PermissionId permissionId) {
-    if (!permissionIds.remove(permissionId)) throw new IllegalStateException("角色未拥有该权限");
+  public void revokePermission(PermissionId permissionId) {
+    if (!permissionIds.remove(permissionId))
+      throw new IllegalStateException("角色未拥有该权限");
+
+    markUpdated();
+  }
+
+  public boolean hasMenu(MenuId menuId) {
+    return menuIds.contains(menuId);
+  }
+
+  public void assignMenu(MenuId menuId) {
+    if (!menuIds.add(menuId))
+      throw new IllegalStateException("已为当前角色分配该菜单");
+
+    markUpdated();
+  }
+
+  public void removeMenu(MenuId menuId) {
+    if (!menuIds.remove(menuId))
+      throw new IllegalStateException("已为当前角色移除该菜单");
 
     markUpdated();
   }
 
   public void disable() {
-    if (this.status == RoleStatus.DISABLED) throw new IllegalStateException("角色已禁止使用");
+    if (this.status == RoleStatus.DISABLED)
+      throw new IllegalStateException("角色已禁止使用");
 
     this.status = RoleStatus.DISABLED;
     markUpdated();
   }
 
   public void enable() {
-    if (this.status == RoleStatus.ENABLED) throw new IllegalStateException("角色已启用");
+    if (this.status == RoleStatus.ENABLED)
+      throw new IllegalStateException("角色已启用");
 
     this.status = RoleStatus.ENABLED;
     markUpdated();
   }
 
   public void changeName(String newName) {
-    if (newName == null || newName.isBlank()) throw new IllegalArgumentException("角色名不能为空");
+    if (newName == null || newName.isBlank())
+      throw new IllegalArgumentException("角色名不能为空");
 
     this.name = newName;
     markUpdated();
@@ -120,6 +150,10 @@ public class Role extends BaseEntity {
     return Collections.unmodifiableSet(permissionIds);
   }
 
+  public Set<MenuId> getMenuIds() {
+    return menuIds;
+  }
+
   public static Role create(
       RoleId roleId,
       TenantId tenantId,
@@ -127,6 +161,7 @@ public class Role extends BaseEntity {
       RoleEntity entity,
       String description,
       Set<PermissionId> permissionIds,
+      Set<MenuId> menuIds,
       LocalDateTime createTime) {
     return new Role(
         roleId,
@@ -136,6 +171,7 @@ public class Role extends BaseEntity {
         description,
         RoleStatus.ENABLED,
         permissionIds,
+        menuIds,
         createTime,
         createTime);
   }
@@ -148,9 +184,10 @@ public class Role extends BaseEntity {
       String description,
       RoleStatus status,
       Set<PermissionId> permissionIds,
+      Set<MenuId> menuIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
     return new Role(
-        roleId, tenantId, name, entity, description, status, permissionIds, createTime, updateTime);
+        roleId, tenantId, name, entity, description, status, permissionIds, menuIds, createTime, updateTime);
   }
 }

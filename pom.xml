@@ -17,6 +17,7 @@
         <module>common</module>
         <module>domain</module>
         <module>console</module>
+        <module>appliaction</module>
     </modules>
 
     <developers>
@@ -93,6 +94,11 @@
             <dependency>
                 <groupId>com.xsdq.polaris</groupId>
                 <artifactId>polaris-domain</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xsdq.polaris</groupId>
+                <artifactId>polaris-application</artifactId>
                 <version>${revision}</version>
             </dependency>
         </dependencies>

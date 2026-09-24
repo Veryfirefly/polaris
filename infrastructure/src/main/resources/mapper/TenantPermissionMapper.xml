@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.TenantPermissionMapper">
+
+    <resultMap id="TenantPermissionPOMapping" type="com.xsdq.polaris.infrastructure.persistence.TenantPermissionPO">
+        <id column="tenant_id" property="tenantId" jdbcType="BIGINT" />
+        <id column="permission_id" property="permissionId" jdbcType="BIGINT" />
+        <result column="status" property="status" jdbcType="TINYINT" />
+        <result column="create_by" property="createBy" jdbcType="BIGINT" />
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
+        <result column="update_by" property="updateBy" jdbcType="BIGINT" />
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP" />
+    </resultMap>
+
+    <sql id="TenantPermissionPOFullColumns">
+        tenant_id, permission_id, status, create_by, create_time, update_by, update_time
+    </sql>
+
+	<select id="selectByPrimaryKey" resultMap="TenantPermissionPOMapping">
+        select <include refid="TenantPermissionPOFullColumns" />
+        from tenant_permission_relations
+        where tenant_id=#{tenantId}
+        and permission_id=#{permissionId}
+    </select>
+
+    <select id="selectListByTenantId" resultMap="TenantPermissionPOMapping">
+        select <include refid="TenantPermissionPOFullColumns" />
+        from tenant_permission_relations
+        where tenant_id=#{tenantId}
+    </select>
+
+    <update id="updateEntity" parameterType="com.xsdq.polaris.infrastructure.persistence.TenantPermissionPO">
+        UPDATE tenant_permission_relations
+        <set>
+            <if test="entity.status != null">
+                status=#{entity.status}
+            </if>
+        </set>
+        <where>
+            tenant_id=#{entity.tenantId} and permission_id=#{entity.permissionId}
+        </where>
+    </update>
+
+</mapper>

@@ -19,4 +19,8 @@ public class TenantAssembler {
                 tenantPO.getCreateTime(),
                 tenantPO.getUpdateTime());
     }
+
+    public static TenantPO toPO(Tenant tenant) {
+        return null;
+    }
 }

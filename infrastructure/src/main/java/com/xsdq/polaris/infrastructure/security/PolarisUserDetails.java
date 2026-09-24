@@ -1,57 +1,75 @@
 package com.xsdq.polaris.infrastructure.security;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.xsdq.polaris.infrastructure.cache.SerializeTag;
-import com.xsdq.polaris.infrastructure.persistence.UserPO;
+import com.xsdq.polaris.domain.model.role.RoleId;
+import com.xsdq.polaris.domain.model.tenant.TenantId;
+import com.xsdq.polaris.domain.model.user.UserStatus;
+import com.xsdq.polaris.domain.service.PermissionDomainService;
+import com.xsdq.polaris.infrastructure.cache.CacheAbility;
+import com.xsdq.polaris.infrastructure.utils.ApplicationUtils;
 import lombok.Data;
+
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Collection;
-import java.util.List;
-import java.util.function.Supplier;
-
 @Data
-public class PolarisUserDetails implements UserDetails, SerializeTag {
+public class PolarisUserDetails implements UserDetails, CacheAbility {
 
-  private UserPO user;
-  private List<Long> roles;
-  private String identifier;
+  private Long id;
+  private Long tenantId;
+  private String account;
+  private String password;
+  private String nickname;
+  private Short status;
+  private String email;
+  private String contact;
+  private String address;
+  private String avatar;
+  private LocalDateTime createTime;
+  private LocalDateTime updateTime;
+  private Set<Long> roleIds;
+
   private String token;
-  private LoginDevice device;
+  private String userAgent;
   private String ipAddress;
   private long loginTimeMs;
   private long expireTimeMs;
-  private List<GrantedAuthority> authorities; // 我在想要不然就不存，
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
-    /*
-       RoleService roleService = ApplicationUtils.getBean(RoleService.class);
-       List<RolePO> roles = roleService.getById(new Long[] { 1, 2, 3, 4 }); 对其缓存
-       List<GrantedAuthority> authorities = new ArrayList();
-       for (RolePO role : roles) {
-           if (role.disable()) continue;
-
-           authorities.add(role.toGrantedAuthority());
-           authorities.add(role.permissions().toGrantedAuthority());
-       }
-    */
-    return authorities;
+    return ApplicationUtils.getBean(PermissionDomainService.class)
+            .listEffectivePermissions(
+                TenantId.of(tenantId),
+                roleIds.stream()
+                        .map(RoleId::of)
+                        .collect(Collectors.toSet())
+            )
+            .stream()
+            .map(permission ->
+                    new PermissionGrantedAuthority(
+                            permission.getName(),
+                            permission.getCode().code())
+            )
+            .collect(Collectors.toSet());
   }
 
   @JsonIgnore
   @Override
   public String getPassword() {
-    return user.getPassword();
+    return password;
   }
 
   @JsonIgnore
   @Override
   public String getUsername() {
-    return user.getAccount();
+    return account;
   }
 
   @JsonIgnore
@@ -75,15 +93,11 @@ public class PolarisUserDetails implements UserDetails, SerializeTag {
   @JsonIgnore
   @Override
   public boolean isEnabled() {
-    return user.getStatus() == Status.ENABLED;
+    return UserStatus.of(status) == UserStatus.NORMAL;
   }
 
   public Long tenantId() {
-    return user.getTenantId();
-  }
-
-  public String account() {
-    return user.getAccount();
+    return tenantId;
   }
 
   @JsonIgnore
@@ -97,65 +111,5 @@ public class PolarisUserDetails implements UserDetails, SerializeTag {
   public void renewal(Duration timeToLive) {
     Instant newExpireTime = Instant.now().plus(timeToLive);
     setExpireTimeMs(newExpireTime.toEpochMilli());
-  }
-
-  public static class Builder {
-
-    private UserPO user;
-    private List<Long> roles;
-    private LoginDevice device;
-    private String ipAddress = EMPTY_STR;
-    private long loginTimeMs;
-    private long expireTimeMs;
-    private List<GrantedAuthority> authorities;
-
-    public Builder() {}
-
-    public Builder user(UserPO user) {
-      this.user = user;
-      return this;
-    }
-
-    public Builder roles(List<Long> roles) {
-      this.roles = roles;
-      return this;
-    }
-
-    public Builder userAgent(Supplier<UserAgent> func) {
-      this.device = LoginDevice.create(func.get());
-      return this;
-    }
-
-    public Builder ipAddress(String ipAddress) {
-      this.ipAddress = ipAddress;
-      return this;
-    }
-
-    public Builder loginTimeMs(long loginTimeMs) {
-      this.loginTimeMs = loginTimeMs;
-      return this;
-    }
-
-    public Builder expireTimeMs(Duration duration) {
-      this.expireTimeMs = duration.plusMillis(loginTimeMs).toMillis();
-      return this;
-    }
-
-    public Builder authorities(List<GrantedAuthority> authorities) {
-      this.authorities = authorities;
-      return this;
-    }
-
-    public PolarisUserDetails build() {
-      PolarisUserDetails userDetails = new PolarisUserDetails();
-      userDetails.setUser(user);
-      userDetails.setRoles(roles);
-      userDetails.setDevice(device);
-      userDetails.setIpAddress(ipAddress);
-      userDetails.setLoginTimeMs(loginTimeMs);
-      userDetails.setExpireTimeMs(expireTimeMs);
-      userDetails.setAuthorities(authorities);
-      return userDetails;
-    }
   }
 }

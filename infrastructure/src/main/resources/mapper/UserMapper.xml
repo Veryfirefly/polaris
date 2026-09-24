@@ -26,30 +26,22 @@
         u.create_by, u.create_time, u.update_by, u.update_time
     </sql>
 
-	<select id="findByAccount" resultMap="UserPOMapping">
-        select
-            u.id,
-            u.account,
-            u.password,
-            u.nickname,
-            u.status,
-            u.email,
-            u.phone,
-            u.address,
-            u.avatar_path,
-            u.tenant_id,
-            u.create_by,
-            u.create_time,
-            u.update_by,
-            u.update_time
+    <select id="selectByAccount" resultMap="UserPOMapping">
+        select <include refid="UserPOFullColumns" />
         from users u
         where u.account=#{account}
+    </select>
+
+    <select id="selectByEmail" resultMap="UserPOMapping">
+        select <include refid="UserPOFullColumns" />
+        from users u
+        where u.email=#{email}
     </select>
 
     <select id="selectByTenantId" resultMap="UserPOMapping">
         select <include refid="UserPOFullColumns" />
         from users u
-        where tenant_id = #{tenantId}
+        where u.tenant_id=#{tenantId}
     </select>
 
 </mapper>

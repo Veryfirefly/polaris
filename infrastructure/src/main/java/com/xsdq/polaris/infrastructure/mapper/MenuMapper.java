@@ -9,4 +9,6 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026/8/10 18:04
  */
 @Mapper
-public interface MenuMapper extends BaseMapper<MenuPO> {}
+public interface MenuMapper extends BaseMapper<MenuPO> {
+
+}

@@ -9,5 +9,5 @@ import java.util.List;
 @Mapper
 public interface PermissionMapper extends BaseMapper<PermissionPO> {
 
-    List<PermissionPO> selectByRoleId(Long roleId);
+    PermissionPO selectByCode(String code);
 }

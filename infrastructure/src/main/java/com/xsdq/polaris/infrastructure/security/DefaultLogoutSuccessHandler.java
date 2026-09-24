@@ -13,11 +13,11 @@ import java.io.IOException;
 
 public class DefaultLogoutSuccessHandler implements LogoutSuccessHandler {
 
-  private final TokenManager<PolarisUserDetails> tokenManager;
+  private final TokenManager tokenManager;
   private final ObjectMapper objectMapper;
 
   public DefaultLogoutSuccessHandler(
-      TokenManager<PolarisUserDetails> tokenManager, ObjectMapper objectMapper) {
+      TokenManager tokenManager, ObjectMapper objectMapper) {
     this.tokenManager = tokenManager;
     this.objectMapper = objectMapper;
   }

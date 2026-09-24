@@ -18,11 +18,10 @@
         id, code, name, status, description, create_time, update_time
     </sql>
 
-	<select id="selectByRoleId" resultMap="PermissionPOMapping">
+    <select id="selectByCode" resultMap="PermissionPOMapping">
         select <include refid="PermissionPOFullColumns" />
-        from permissions p
-        inner join role_permission_relations rp on p.id = rp.permission_id
-        where rp.role_id = #{roleId}
+        from permissions
+        where code=#{code}
     </select>
 
 </mapper>

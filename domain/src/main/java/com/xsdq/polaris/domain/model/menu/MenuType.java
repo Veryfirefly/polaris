@@ -46,6 +46,6 @@ public enum MenuType {
 				return menuType;
 			}
 		}
-		return null;
+		throw new IllegalStateException("无法处理的菜单类型");
 	}
 }

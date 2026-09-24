@@ -1,8 +1,18 @@
 package com.xsdq.polaris.infrastructure.security.config;
 
+import java.util.List;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xsdq.polaris.infrastructure.security.*;
+import com.xsdq.polaris.application.service.AuthApplicationService;
+import com.xsdq.polaris.infrastructure.security.DatabaseDecisionAuthorizationManager;
+import com.xsdq.polaris.infrastructure.security.DefaultAccessDeniedHandler;
+import com.xsdq.polaris.infrastructure.security.DefaultAuthenticationEntryPoint;
+import com.xsdq.polaris.infrastructure.security.DefaultLogoutSuccessHandler;
+import com.xsdq.polaris.infrastructure.security.JwtTokenAuthenticationFilter;
+import com.xsdq.polaris.infrastructure.security.PolarisUserDetailsService;
+import com.xsdq.polaris.infrastructure.security.TokenManager;
 import com.xsdq.polaris.infrastructure.security.autoconfigure.PolarisSecurityProperties;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -25,8 +35,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.List;
-
 @Configuration
 @EnableWebSecurity
 public class SpringSecurityConfig {
@@ -37,20 +45,17 @@ public class SpringSecurityConfig {
   }
 
   @Bean
-  public UserDetailsService userDetailsService(UserService userService) {
-    // todo UserDetailService的实例化
-    return userService;
+  public UserDetailsService userDetailsService(AuthApplicationService authApplicationService) {
+    return new PolarisUserDetailsService(authApplicationService);
   }
 
   @Bean
-  public JwtTokenAuthenticationFilter authenticationFilter(
-      TokenManager<PolarisUserDetails> tokenManager) {
+  public JwtTokenAuthenticationFilter authenticationFilter(TokenManager tokenManager) {
     return new JwtTokenAuthenticationFilter(tokenManager);
   }
 
   @Bean
-  public LogoutSuccessHandler logoutSuccessHandler(
-      TokenManager<PolarisUserDetails> tokenManager, ObjectMapper objectMapper) {
+  public LogoutSuccessHandler logoutSuccessHandler(TokenManager tokenManager, ObjectMapper objectMapper) {
     return new DefaultLogoutSuccessHandler(tokenManager, objectMapper);
   }
 

@@ -20,7 +20,7 @@ public record TenantId(long value) {
     return Objects.hashCode(value);
   }
 
-  public static TenantId of(long id) {
-      return new TenantId(id);
+  public static TenantId of(long value) {
+      return new TenantId(value);
   }
 }

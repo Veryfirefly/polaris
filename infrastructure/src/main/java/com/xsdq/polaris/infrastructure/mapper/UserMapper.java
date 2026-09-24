@@ -13,5 +13,9 @@ import java.util.List;
 @Mapper
 public interface UserMapper extends BaseMapper<UserPO> {
 
+    UserPO selectByAccount(String account);
+
+    UserPO selectByEmail(String email);
+
     List<UserPO> selectByTenantId(Long tenantId);
 }

@@ -16,7 +16,7 @@ public interface TenantRepository {
 
   List<Tenant> findAll();
 
-  Tenant save(Tenant tenant);
+  void save(Tenant tenant);
 
-  void deleteById(TenantId id);
+  void remove(Tenant tenant);
 }

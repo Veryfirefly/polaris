@@ -1,11 +1,17 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.model.user.*;
+import com.xsdq.polaris.domain.model.user.Account;
+import com.xsdq.polaris.domain.model.user.Email;
+import com.xsdq.polaris.domain.model.user.Password;
+import com.xsdq.polaris.domain.model.user.User;
+import com.xsdq.polaris.domain.model.user.UserId;
+import com.xsdq.polaris.domain.model.user.UserStatus;
 import com.xsdq.polaris.infrastructure.persistence.UserPO;
-
-import java.util.Set;
 
 /**
  *
@@ -14,10 +20,10 @@ import java.util.Set;
  */
 public final class UserAssembler {
 
-	public static User toDomain(TenantId tenantId, UserPO userPO, Set<RoleId> roles) {
+	public static User toDomain(UserPO userPO, Set<Long> roleIds) {
 		return User.reconstitute(
 				UserId.of(userPO.getId()),
-                tenantId,
+                TenantId.of(userPO.getTenantId()),
 				userPO.getNickname(),
 				Account.of(userPO.getAccount()),
 				Password.of(userPO.getPassword()),
@@ -26,8 +32,25 @@ public final class UserAssembler {
 				userPO.getAddress(),
 				userPO.getAvatarPath(),
 				UserStatus.of(userPO.getStatus()),
-                roles,
+				roleIds.stream().map(RoleId::of).collect(Collectors.toSet()),
 				userPO.getCreateTime(),
 				userPO.getUpdateTime());
+	}
+
+	public static UserPO toPO(User user) {
+		UserPO userPO = new UserPO();
+		userPO.setId(user.getUserId().value());
+		userPO.setTenantId(user.getTenantId().value());
+		userPO.setNickname(user.getNickname());
+		userPO.setAccount(user.getAccount().value());
+		userPO.setPassword(user.getPassword().encodedValue());
+		userPO.setEmail(user.getEmail().address());
+		userPO.setPhone(user.getContact());
+		userPO.setAddress(user.getAddress());
+		userPO.setAvatarPath(user.getAvatar());
+		userPO.setStatus(user.getStatus().getStatus());
+		userPO.setCreateTime(user.getCreateTime());
+		userPO.setUpdateTime(user.getUpdateTime());
+		return userPO;
 	}
 }

@@ -17,4 +17,15 @@
         <finalName>polaris-console</finalName>
     </build>
 
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xsdq.polaris</groupId>
+            <artifactId>polaris-infrastructure</artifactId>
+        </dependency>
+    </dependencies>
+
 </project>

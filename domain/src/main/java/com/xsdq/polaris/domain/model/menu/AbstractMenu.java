@@ -4,7 +4,8 @@ import com.xsdq.polaris.domain.BaseEntity;
 
 import java.time.LocalDateTime;
 
-abstract class AbstractMenu extends BaseEntity {
+public abstract sealed class AbstractMenu extends BaseEntity
+        permits FrontendMenu, BackendMenu {
 
     public static final MenuId DEFAULT_PARENT_ID = MenuId.of(0L);
 
@@ -63,5 +64,13 @@ abstract class AbstractMenu extends BaseEntity {
 
     public String getTitle() {
         return title;
+    }
+
+    public boolean isBackendMenu() {
+         return type == MenuType.API;
+    }
+
+    public boolean isFrontendMenu() {
+         return type == MenuType.DIRECTORY || type == MenuType.MENU;
     }
 }

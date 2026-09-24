@@ -13,7 +13,9 @@ import java.util.Collection;
  * @author XiaoYu
  * @since 2026/5/13 16:21
  */
-public interface TokenManager<T extends UserDetails> {
+public interface TokenManager {
+
+  String AUTHORIZATION_HEADER = "Authorization";
 
   /**
    * Retrieve the corresponding credentials using the access token.
@@ -22,7 +24,7 @@ public interface TokenManager<T extends UserDetails> {
    * @param <T> Any implementation of UserDetails
    * @return credentials
    */
-  T getUserDetails(String token) throws JwtException;
+  <T extends UserDetails> T getUserDetails(String token) throws JwtException;
 
   /**
    * Retrieve the corresponding credentials using the access token.
@@ -31,7 +33,9 @@ public interface TokenManager<T extends UserDetails> {
    * @param <T> Any implementation of UserDetails
    * @return credentials
    */
-  T getUserDetails(HttpServletRequest request) throws JwtException;
+  default <T extends UserDetails> T getUserDetails(HttpServletRequest request) throws JwtException {
+    return getUserDetails(request.getHeader(AUTHORIZATION_HEADER));
+  }
 
   /**
    * Generate an access token using credentials.
@@ -41,7 +45,7 @@ public interface TokenManager<T extends UserDetails> {
    * @return access-token
    * @throws JwtException potential credential exceptions
    */
-  GeneratedToken createToken(T userDetails) throws JwtException;
+  <T extends UserDetails> GeneratedToken createToken(T userDetails) throws JwtException;
 
   /**
    * Returns the logged-in credential information associated with the tenant. <strong> Key
@@ -51,7 +55,7 @@ public interface TokenManager<T extends UserDetails> {
    * @param tenantId Tenant Information
    * @throws JwtException potential credential exceptions
    */
-  Collection<T> listUserDetails(TenantId tenantId) throws JwtException;
+  <T extends UserDetails> Collection<T> listUserDetails(TenantId tenantId) throws JwtException;
 
   /**
    * Removes an existing credential using an access token; if the credential does not exist, no code
@@ -60,7 +64,7 @@ public interface TokenManager<T extends UserDetails> {
    * @param userDetails Logged-in Credential Information for the Tenant
    * @throws JwtException potential credential exceptions
    */
-  void removeUserDetails(T userDetails) throws JwtException;
+  <T extends UserDetails> void removeUserDetails(T userDetails) throws JwtException;
 
   /**
    * Renews the validity of a credential. If the credential's expiration date falls within a
@@ -71,5 +75,5 @@ public interface TokenManager<T extends UserDetails> {
    * @return renewal access-token
    * @throws JwtException potential credential exceptions
    */
-  T renewalToken(T userDetails) throws JwtException;
+  <T extends UserDetails> T renewalToken(T userDetails) throws JwtException;
 }

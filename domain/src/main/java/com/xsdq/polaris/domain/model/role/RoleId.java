@@ -20,7 +20,7 @@ public record RoleId(long value) {
     return Objects.hashCode(value);
   }
 
-  public static RoleId of(long id) {
-      return new RoleId(id);
+  public static RoleId of(long value) {
+      return new RoleId(value);
   }
 }

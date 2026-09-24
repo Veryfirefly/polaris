@@ -6,16 +6,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.user.Account;
 import com.xsdq.polaris.domain.model.user.Email;
 import com.xsdq.polaris.domain.model.user.User;
 import com.xsdq.polaris.domain.model.user.UserId;
-import com.xsdq.polaris.domain.repository.RoleRepository;
 import com.xsdq.polaris.domain.repository.UserRepository;
 import com.xsdq.polaris.infrastructure.mapper.UserMapper;
+import com.xsdq.polaris.infrastructure.mapper.UserRoleRelationMapper;
 import com.xsdq.polaris.infrastructure.persistence.UserPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.UserAssembler;
 
@@ -29,11 +28,11 @@ import org.springframework.stereotype.Repository;
 public class UserRepositoryImpl implements UserRepository {
 
   private final UserMapper userMapper;
-  private final RoleRepository roleRepository;
+  private final UserRoleRelationMapper userRoleRelationMapper;
 
-  public UserRepositoryImpl(UserMapper userMapper, RoleRepository roleRepository) {
+  public UserRepositoryImpl(UserMapper userMapper, UserRoleRelationMapper userRoleRelationMapper) {
     this.userMapper = userMapper;
-	this.roleRepository = roleRepository;
+	this.userRoleRelationMapper = userRoleRelationMapper;
   }
 
   @Override
@@ -42,51 +41,64 @@ public class UserRepositoryImpl implements UserRepository {
       if (userPO == null)
         return Optional.empty();
 
-      return Optional.of(assembleUser(userPO));
+    Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(id.value());
+
+    return Optional.of(UserAssembler.toDomain(userPO, roleIds));
   }
 
   @Override
   public Optional<User> findByAccount(Account account) {
-    UserPO userPO = userMapper.selectById(account.value());
+    UserPO userPO = userMapper.selectByAccount(account.value());
     if (userPO == null)
       return Optional.empty();
 
-    return Optional.of(assembleUser(userPO));
+    Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId());
+
+    return Optional.of(UserAssembler.toDomain(userPO, roleIds));
   }
 
   @Override
   public Optional<User> findByEmail(Email email) {
-    UserPO userPO = userMapper.selectById(email.address());
+    UserPO userPO = userMapper.selectByEmail(email.address());
     if (userPO == null)
       return Optional.empty();
 
-    return Optional.of(assembleUser(userPO));
+    Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId());
+
+    return Optional.of(UserAssembler.toDomain(userPO, roleIds));
   }
 
   @Override
   public List<User> findAll(TenantId tenantId) {
     return userMapper.selectByTenantId(tenantId.value())
             .stream()
-            .map(this::assembleUser)
+            .map(po -> UserAssembler.toDomain(po, userRoleRelationMapper.selectRoleIdsByUserId(po.getId())))
             .toList();
   }
 
   @Override
-  public User update(User user) {
-    return null;
+  public void save(User user) {
+    UserPO userPO = UserAssembler.toPO(user);
+    userMapper.insertOrUpdate(userPO);
+
+    long userId = user.getUserId().value();
+    userRoleRelationMapper.deleteByUserId(userId);
+
+    Set<RoleId> roleIds = user.getRoleIds();
+    if (!roleIds.isEmpty()) {
+      userRoleRelationMapper.batchInsertUserRoleRelations(
+              userId,
+              roleIds.stream()
+                      .map(RoleId::value)
+                      .collect(Collectors.toSet())
+      );
+    }
   }
 
   @Override
-  public User save(User user) {
-    return null;
+  public void remove(User user) {
+    userMapper.deleteById(user.getUserId().value());
+    userRoleRelationMapper.deleteByUserId(user.getUserId().value());
   }
 
-  private User assembleUser(UserPO userPO) {
-      TenantId tenantId = TenantId.of(userPO.getTenantId());
-      Set<RoleId> roleIds = roleRepository.findAllByUserId(tenantId, UserId.of(userPO.getId()))
-              .stream()
-              .map(Role::getRoleId)
-              .collect(Collectors.toSet());
-      return UserAssembler.toDomain(tenantId, userPO, roleIds);
-  }
 }
