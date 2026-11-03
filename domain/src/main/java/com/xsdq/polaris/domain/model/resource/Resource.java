@@ -1,24 +1,24 @@
-package com.xsdq.polaris.domain.model.menu;
+package com.xsdq.polaris.domain.model.resource;
 
 import com.xsdq.polaris.domain.BaseEntity;
 
 import java.time.LocalDateTime;
 
-public abstract sealed class AbstractMenu extends BaseEntity
-        permits FrontendMenu, BackendMenu {
+public abstract sealed class Resource extends BaseEntity
+        permits FrontendResource, BackendResource {
 
-    public static final MenuId DEFAULT_PARENT_ID = MenuId.of(0L);
+    public static final ResourceId DEFAULT_PARENT_ID = ResourceId.of(0L);
 
-    private final MenuId id;
-    private MenuId parentId;
+    private final ResourceId id;
+    private ResourceId parentId;
     // 创建menu的规则太过复杂所以不建议更改菜单类型, 一旦更改菜单类型, 则领域对象也需要转变. 如果有这方面的需求，可以将菜单删除后再添加
-    private final MenuType type;
+    private final ResourceType type;
     private String remark;
     private String title;
 
-     AbstractMenu(MenuId id,
-                  MenuId parentId,
-                  MenuType type,
+     Resource(ResourceId id,
+                  ResourceId parentId,
+                  ResourceType type,
                   String remark,
                   String title,
                   LocalDateTime createTime,
@@ -31,11 +31,11 @@ public abstract sealed class AbstractMenu extends BaseEntity
         this.title = title;
     }
 
-    public MenuId getId() {
+    public ResourceId getId() {
         return id;
     }
 
-    public void changeParentId(MenuId parentId) {
+    public void changeParentId(ResourceId parentId) {
         this.parentId = parentId;
         markUpdated();
     }
@@ -50,11 +50,11 @@ public abstract sealed class AbstractMenu extends BaseEntity
         markUpdated();
     }
 
-    public MenuId getParentId() {
+    public ResourceId getParentId() {
         return parentId;
     }
 
-    public MenuType getType() {
+    public ResourceType getType() {
         return type;
     }
 
@@ -67,10 +67,10 @@ public abstract sealed class AbstractMenu extends BaseEntity
     }
 
     public boolean isBackendMenu() {
-         return type == MenuType.API;
+         return type == ResourceType.API;
     }
 
     public boolean isFrontendMenu() {
-         return type == MenuType.DIRECTORY || type == MenuType.MENU;
+         return type == ResourceType.DIRECTORY || type == ResourceType.MENU;
     }
 }

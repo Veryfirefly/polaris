@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
@@ -51,8 +51,7 @@ public class RoleRepositoryImpl implements RoleRepository {
 
     @Override
     public List<Role> findAll(TenantId tenantId) {
-        List<RolePO> rolePOs = roleMapper.selectByTenantId(tenantId.value());
-        return assembleCompleteRole(rolePOs);
+        throw new UnsupportedOperationException("Not supported yet.");
     }
 
     @Override
@@ -104,14 +103,14 @@ public class RoleRepositoryImpl implements RoleRepository {
         }
     }
 
-    private void applyRoleMenuRelations(long roleId, Set<MenuId> menuIds) {
+    private void applyRoleMenuRelations(long roleId, Set<ResourceId> resourceIds) {
         doRemoveMenuRelations(roleId);
 
-        if (!menuIds.isEmpty()) {
+        if (!resourceIds.isEmpty()) {
             roleMenuRelationMapper.batchInsertRoleMenuRelations(
                     roleId,
-                    menuIds.stream()
-                            .map(MenuId::value)
+                    resourceIds.stream()
+                            .map(ResourceId::value)
                             .collect(Collectors.toSet())
             );
         }

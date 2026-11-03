@@ -3,7 +3,7 @@ package com.xsdq.polaris.infrastructure.security.config;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xsdq.polaris.application.service.AuthApplicationService;
+import com.xsdq.polaris.application.service.AuthAppService;
 import com.xsdq.polaris.infrastructure.security.DatabaseDecisionAuthorizationManager;
 import com.xsdq.polaris.infrastructure.security.DefaultAccessDeniedHandler;
 import com.xsdq.polaris.infrastructure.security.DefaultAuthenticationEntryPoint;
@@ -45,8 +45,8 @@ public class SpringSecurityConfig {
   }
 
   @Bean
-  public UserDetailsService userDetailsService(AuthApplicationService authApplicationService) {
-    return new PolarisUserDetailsService(authApplicationService);
+  public UserDetailsService userDetailsService(AuthAppService authAppService) {
+    return new PolarisUserDetailsService(authAppService);
   }
 
   @Bean

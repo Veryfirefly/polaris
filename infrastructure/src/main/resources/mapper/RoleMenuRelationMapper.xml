@@ -17,8 +17,8 @@
 	<insert id="batchInsertRoleMenuRelations">
 		insert into role_menu_relations(role_id, menu_id)
 		values
-		<foreach collection="menuIds" item="menuId" separator=",">
-			(#{roleId}, #{menuId})
+		<foreach collection="resourceIds" item="resourceId" separator=",">
+			(#{roleId}, #{resourceId})
 		</foreach>
 	</insert>
 

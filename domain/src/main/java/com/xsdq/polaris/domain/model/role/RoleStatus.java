@@ -4,19 +4,19 @@ public enum RoleStatus {
   DISABLED((short) 0),
   ENABLED((short) 1);
 
-  private final short status;
+  private final short value;
 
-  RoleStatus(short status) {
-    this.status = status;
+  RoleStatus(short value) {
+    this.value = value;
   }
 
-  public short getStatus() {
-    return status;
+  public short getValue() {
+    return value;
   }
 
   public static RoleStatus of(short status) {
       for (RoleStatus roleStatus : values()) {
-          if (roleStatus.getStatus() == status)
+          if (roleStatus.getValue() == status)
               return roleStatus;
       }
       return null;

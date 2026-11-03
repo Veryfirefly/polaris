@@ -1,5 +1,7 @@
 package com.xsdq.polaris.domain.model.tenant;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
+
 /**
  * 描述租户状态:
  *
@@ -12,6 +14,7 @@ package com.xsdq.polaris.domain.model.tenant;
  * @author XiaoYu
  * @since 2026/8/11 16:45
  */
+@LaterSupported
 public enum TenantStatus {
   FROZEN((short) 0),
   NORMAL((short) 1),

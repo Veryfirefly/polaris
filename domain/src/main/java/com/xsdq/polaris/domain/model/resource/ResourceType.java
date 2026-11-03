@@ -1,27 +1,27 @@
-package com.xsdq.polaris.domain.model.menu;
+package com.xsdq.polaris.domain.model.resource;
 
-public enum MenuType {
+public enum ResourceType {
 
 	DIRECTORY((short) 0, true, false, true, false),
 	MENU((short) 1, true, true, false, true),
 	API((short) 2, false, false, false, false);
 
-	private final short type;
+	private final short value;
 	private final boolean hideSelf;
 	private final boolean hidePageHeader;
 	private final boolean hideChildrenInMenu;
 	private final boolean cacheable;
 
-	MenuType(short type, boolean hideSelf, boolean hidePageHeader, boolean hideChildrenInMenu, boolean cacheable) {
-		this.type = type;
+	ResourceType(short value, boolean hideSelf, boolean hidePageHeader, boolean hideChildrenInMenu, boolean cacheable) {
+		this.value = value;
 		this.hideSelf = hideSelf;
 		this.hidePageHeader = hidePageHeader;
 		this.hideChildrenInMenu = hideChildrenInMenu;
 		this.cacheable = cacheable;
 	}
 
-	public short type() {
-		return type;
+	public short value() {
+		return value;
 	}
 
 	public boolean canHideSelf() {
@@ -40,12 +40,12 @@ public enum MenuType {
 		return cacheable;
 	}
 
-	public static MenuType of(short type) {
-		for (MenuType menuType : MenuType.values()) {
-			if (menuType.type == type) {
-				return menuType;
+	public static ResourceType of(short val) {
+		for (ResourceType resourceType : ResourceType.values()) {
+			if (resourceType.value == val) {
+				return resourceType;
 			}
 		}
-		throw new IllegalStateException("无法处理的菜单类型");
+		throw new IllegalStateException("未知的资源类型: " + val);
 	}
 }

@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.menu.AbstractMenu;
-import com.xsdq.polaris.domain.model.menu.MenuId;
-import com.xsdq.polaris.domain.repository.MenuRepository;
+import com.xsdq.polaris.domain.model.resource.Resource;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
+import com.xsdq.polaris.domain.repository.ResourceRepository;
 import com.xsdq.polaris.infrastructure.mapper.MenuMapper;
 import com.xsdq.polaris.infrastructure.persistence.MenuPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.MenuAssembler;
@@ -20,17 +20,17 @@ import org.springframework.stereotype.Repository;
  * @since 2026/9/8 11:21
  */
 @Repository
-public class MenuRepositoryImpl implements MenuRepository {
+public class ResourceRepositoryImpl implements ResourceRepository {
 
 	private final MenuMapper menuMapper;
 
-	public MenuRepositoryImpl(MenuMapper menuMapper) {
+	public ResourceRepositoryImpl(MenuMapper menuMapper) {
 		this.menuMapper = menuMapper;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
-	public <T extends AbstractMenu> List<T> findAll() {
+	public <T extends Resource> List<T> findAll() {
 		return (List<T>) menuMapper.selectList(null)
 				.stream()
 				.map(MenuAssembler::toDomain)
@@ -39,10 +39,10 @@ public class MenuRepositoryImpl implements MenuRepository {
 
 	@SuppressWarnings("unchecked")
 	@Override
-	public <T extends AbstractMenu> List<T> findAllByIds(Collection<MenuId> menuIds) {
+	public <T extends Resource> List<T> findAllByIds(Collection<ResourceId> resourceIds) {
 		return (List<T>) menuMapper.selectByIds(
-					menuIds.stream()
-							.map(MenuId::value)
+					resourceIds.stream()
+							.map(ResourceId::value)
 							.collect(Collectors.toSet()))
 				.stream()
 				.map(MenuAssembler::toDomain)
@@ -51,8 +51,8 @@ public class MenuRepositoryImpl implements MenuRepository {
 
 	@SuppressWarnings({"unchecked"})
 	@Override
-	public <T extends AbstractMenu> Optional<T> findById(MenuId menuId) {
-		MenuPO menuPO = menuMapper.selectById(menuId.value());
+	public <T extends Resource> Optional<T> findById(ResourceId resourceId) {
+		MenuPO menuPO = menuMapper.selectById(resourceId.value());
 		if (menuPO == null)
 			return Optional.empty();
 
@@ -60,13 +60,13 @@ public class MenuRepositoryImpl implements MenuRepository {
 	}
 
 	@Override
-	public void save(AbstractMenu menu) {
+	public void save(Resource menu) {
 		MenuPO menuPO = MenuAssembler.toPO(menu);
 		menuMapper.insertOrUpdate(menuPO);
 	}
 
 	@Override
-	public void remove(AbstractMenu menu) {
+	public void remove(Resource menu) {
 		menuMapper.deleteById(menu.getId().value());
 	}
 }

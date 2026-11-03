@@ -37,9 +37,9 @@ public class UserRepositoryImpl implements UserRepository {
 
   @Override
   public Optional<User> findById(UserId id) {
-      UserPO userPO = userMapper.selectById(id.value());
-      if (userPO == null)
-        return Optional.empty();
+    UserPO userPO = userMapper.selectById(id.value());
+    if (userPO == null)
+      return Optional.empty();
 
     Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(id.value());
 
@@ -70,10 +70,7 @@ public class UserRepositoryImpl implements UserRepository {
 
   @Override
   public List<User> findAll(TenantId tenantId) {
-    return userMapper.selectByTenantId(tenantId.value())
-            .stream()
-            .map(po -> UserAssembler.toDomain(po, userRoleRelationMapper.selectRoleIdsByUserId(po.getId())))
-            .toList();
+    throw new UnsupportedOperationException("Not supported yet.");
   }
 
   @Override

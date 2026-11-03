@@ -1,6 +1,6 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.role.*;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.infrastructure.persistence.RolePO;
@@ -22,7 +22,7 @@ public class RoleAssembler {
                         .map(PermissionId::of)
                         .collect(Collectors.toSet()),
                 menuIds.stream()
-                        .map(MenuId::of)
+                        .map(ResourceId::of)
                         .collect(Collectors.toSet()),
                 rolePO.getCreateTime(),
                 rolePO.getUpdateTime());
@@ -35,7 +35,7 @@ public class RoleAssembler {
         rolePO.setName(role.getName());
         rolePO.setEntity(role.getEntity().entity());
         rolePO.setDescription(role.getDescription());
-        rolePO.setStatus(role.getStatus().getStatus());
+        rolePO.setStatus(role.getStatus().getValue());
         rolePO.setCreateTime(role.getCreateTime());
         rolePO.setUpdateTime(role.getUpdateTime());
         return rolePO;

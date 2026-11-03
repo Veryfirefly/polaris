@@ -20,7 +20,6 @@ public class UserPO {
   private String phone;
   private String address;
   private String avatarPath;
-  private Long tenantId;
   private Long createBy;
   private LocalDateTime createTime;
   private Long updateBy;

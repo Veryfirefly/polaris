@@ -5,7 +5,6 @@ import java.util.Set;
 
 import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 
 /**
@@ -21,10 +20,9 @@ public class RoleDomainService {
 		this.roleRepository = roleRepository;
 	}
 
-	public List<Role> listEffectiveRoles(TenantId tenantId, Set<RoleId> roleIds) {
+	public List<Role> listEffectiveRoles(Set<RoleId> roleIds) {
 		return roleRepository.findByIds(roleIds)
 				.stream()
-				.filter(role -> role.belongsTenant(tenantId))
 				.filter(Role::isEnable)
 				.toList();
 	}

@@ -1,5 +1,6 @@
 package com.xsdq.polaris.domain.repository;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
 import com.xsdq.polaris.domain.model.tenant.Tenant;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 
@@ -10,6 +11,7 @@ import java.util.Optional;
  * @author XiaoYu
  * @since 2026/8/12 16:52
  */
+@LaterSupported
 public interface TenantRepository {
 
   Optional<Tenant> findById(TenantId id);

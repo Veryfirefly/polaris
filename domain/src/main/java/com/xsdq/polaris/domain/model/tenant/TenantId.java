@@ -2,6 +2,9 @@ package com.xsdq.polaris.domain.model.tenant;
 
 import java.util.Objects;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
+
+@LaterSupported
 public record TenantId(long value) {
 
   public TenantId {

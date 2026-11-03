@@ -1,24 +1,26 @@
 package com.xsdq.polaris.domain.model.tenant;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
 import com.xsdq.polaris.domain.BaseEntity;
-import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+@LaterSupported
 public class TenantMenu extends BaseEntity {
 
     private final TenantId tenantId;
-    private final MenuId menuId;
+    private final ResourceId resourceId;
     private TenantMenuStatus status;
 
     TenantMenu(TenantId tenantId,
-               MenuId menuId,
+               ResourceId resourceId,
                TenantMenuStatus status,
                LocalDateTime createTime,
                LocalDateTime updateTime) {
         this.tenantId = tenantId;
-        this.menuId = menuId;
+        this.resourceId = resourceId;
         this.status = status;
         super(createTime, updateTime);
     }
@@ -47,8 +49,8 @@ public class TenantMenu extends BaseEntity {
         return tenantId;
     }
 
-    public MenuId getMenuId() {
-        return menuId;
+    public ResourceId getMenuId() {
+        return resourceId;
     }
 
     public TenantMenuStatus getStatus() {
@@ -59,23 +61,23 @@ public class TenantMenu extends BaseEntity {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         TenantMenu that = (TenantMenu) o;
-        return Objects.equals(tenantId, that.tenantId) && Objects.equals(menuId, that.menuId);
+        return Objects.equals(tenantId, that.tenantId) && Objects.equals(resourceId, that.resourceId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(tenantId, menuId, status);
+        return Objects.hash(tenantId, resourceId, status);
     }
 
-    public static TenantMenu create(TenantId tenantId, MenuId menuId, LocalDateTime createTime) {
-        return new TenantMenu(tenantId, menuId, TenantMenuStatus.ENABLED, createTime, createTime);
+    public static TenantMenu create(TenantId tenantId, ResourceId resourceId, LocalDateTime createTime) {
+        return new TenantMenu(tenantId, resourceId, TenantMenuStatus.ENABLED, createTime, createTime);
     }
 
     public static TenantMenu reconstitute(TenantId tenantId,
-                                          MenuId menuId,
+                                          ResourceId resourceId,
                                           TenantMenuStatus status,
                                           LocalDateTime createTime,
                                           LocalDateTime updateTime) {
-        return new TenantMenu(tenantId, menuId, status, createTime, updateTime);
+        return new TenantMenu(tenantId, resourceId, status, createTime, updateTime);
     }
 }

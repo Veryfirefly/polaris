@@ -4,7 +4,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.user.Account;
 import com.xsdq.polaris.domain.model.user.Email;
 import com.xsdq.polaris.domain.model.user.Password;
@@ -23,7 +22,6 @@ public final class UserAssembler {
 	public static User toDomain(UserPO userPO, Set<Long> roleIds) {
 		return User.reconstitute(
 				UserId.of(userPO.getId()),
-                TenantId.of(userPO.getTenantId()),
 				userPO.getNickname(),
 				Account.of(userPO.getAccount()),
 				Password.of(userPO.getPassword()),
@@ -40,7 +38,6 @@ public final class UserAssembler {
 	public static UserPO toPO(User user) {
 		UserPO userPO = new UserPO();
 		userPO.setId(user.getUserId().value());
-		userPO.setTenantId(user.getTenantId().value());
 		userPO.setNickname(user.getNickname());
 		userPO.setAccount(user.getAccount().value());
 		userPO.setPassword(user.getPassword().encodedValue());

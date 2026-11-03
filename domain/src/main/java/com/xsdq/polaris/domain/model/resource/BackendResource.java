@@ -1,18 +1,18 @@
-package com.xsdq.polaris.domain.model.menu;
+package com.xsdq.polaris.domain.model.resource;
 
 import com.xsdq.polaris.domain.model.role.PermissionId;
 
 import java.time.LocalDateTime;
 
-public final class BackendMenu extends AbstractMenu {
+public final class BackendResource extends Resource {
 
     private BackendURI backendUri;
     private PermissionId permissionId;
 
-    BackendMenu(
-            MenuId id,
-            MenuId parentId,
-            MenuType type,
+    BackendResource(
+            ResourceId id,
+            ResourceId parentId,
+            ResourceType type,
             LocalDateTime createTime,
             LocalDateTime updateTime,
             BackendURI backendUri,
@@ -42,17 +42,17 @@ public final class BackendMenu extends AbstractMenu {
         return permissionId;
     }
 
-    public static BackendMenu create(MenuId id,
-                                     MenuId parentId,
+    public static BackendResource create(ResourceId id,
+                                     ResourceId parentId,
                                      BackendURI backendUri,
                                      PermissionId permissionId,
                                      String remark,
                                      String title,
                                      LocalDateTime createTime) {
-        return new BackendMenu(
+        return new BackendResource(
                 id,
                 parentId,
-                MenuType.API,
+                ResourceType.API,
                 createTime,
                 createTime,
                 backendUri,
@@ -62,16 +62,16 @@ public final class BackendMenu extends AbstractMenu {
         );
     }
 
-    public static BackendMenu reconstitute(MenuId id,
-                                           MenuId parentId,
-                                           MenuType type,
+    public static BackendResource reconstitute(ResourceId id,
+                                           ResourceId parentId,
+                                           ResourceType type,
                                            LocalDateTime createTime,
                                            LocalDateTime updateTime,
                                            BackendURI backendUri,
                                            PermissionId permissionId,
                                            String remark,
                                            String title) {
-        return new BackendMenu(
+        return new BackendResource(
                 id,
                 parentId,
                 type,
@@ -84,9 +84,9 @@ public final class BackendMenu extends AbstractMenu {
         );
     }
 
-    public static BackendMenu toBackendMenu(AbstractMenu menu) {
+    public static BackendResource toBackendResource(Resource menu) {
         if (!menu.isBackendMenu())
             throw new IllegalStateException("Not a backend menu");
-        return (BackendMenu) menu;
+        return (BackendResource) menu;
     }
 }

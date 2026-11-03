@@ -13,7 +13,9 @@ public class PermissionGrantedAuthority implements GrantedAuthority {
 
   @JsonCreator
   public PermissionGrantedAuthority(
-      @JsonProperty("name") String name, @JsonProperty("authority") String action) {
+          @JsonProperty("name") String name,
+          @JsonProperty("authority") String action
+  ) {
     this.name = name;
     this.action = action;
   }
@@ -37,5 +39,13 @@ public class PermissionGrantedAuthority implements GrantedAuthority {
   @Override
   public int hashCode() {
     return Objects.hash(name, action);
+  }
+
+  @Override
+  public String toString() {
+    return "PermissionGrantedAuthority{" +
+            "name='" + name + '\'' +
+            ", action='" + action + '\'' +
+            '}';
   }
 }

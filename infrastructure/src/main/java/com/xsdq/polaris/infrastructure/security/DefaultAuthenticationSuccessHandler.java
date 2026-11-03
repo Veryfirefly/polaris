@@ -16,6 +16,8 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
  */
 public class DefaultAuthenticationSuccessHandler implements AuthenticationSuccessHandler {
 
+	private TokenManager tokenManager;
+
 	@Override
 	public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
 			Authentication authentication) throws IOException, ServletException {

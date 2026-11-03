@@ -6,7 +6,7 @@
 
     <resultMap id="TenantMenuPOMapping" type="com.xsdq.polaris.infrastructure.persistence.TenantMenuPO">
         <id column="tenant_id" property="tenantId" jdbcType="BIGINT" />
-        <id column="menu_id" property="menuId" jdbcType="BIGINT" />
+        <id column="menu_id" property="resourceId" jdbcType="BIGINT" />
         <result column="status" property="status" jdbcType="TINYINT" />
         <result column="create_by" property="createBy" jdbcType="BIGINT" />
         <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
@@ -22,7 +22,7 @@
         select <include refid="TenantMenuPOFullColumns" />
         from tenant_menu_relations
         where tenant_id=#{tenantId}
-        and menu_id=#{menuId}
+        and menu_id=#{resourceId}
     </select>
 
     <select id="selectListByTenantId" resultMap="TenantMenuPOMapping">
@@ -39,7 +39,7 @@
             </if>
         </set>
         <where>
-            tenant_id=#{entity.tenantId} and menu_id=#{entity.menuId}
+            tenant_id=#{entity.tenantId} and menu_id=#{entity.resourceId}
         </where>
     </update>
 

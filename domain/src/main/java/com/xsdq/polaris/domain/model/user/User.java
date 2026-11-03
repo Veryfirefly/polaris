@@ -1,14 +1,13 @@
 package com.xsdq.polaris.domain.model.user;
 
-import com.xsdq.polaris.domain.BaseEntity;
-import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+
+import com.xsdq.polaris.domain.BaseEntity;
+import com.xsdq.polaris.domain.model.role.RoleId;
 
 /**
  * @author XiaoYu
@@ -17,7 +16,6 @@ import java.util.Set;
 public class User extends BaseEntity {
 
   private final UserId userId;
-  private final TenantId tenantId;
   private String nickname;
   private final Account account;
   private Password password;
@@ -30,7 +28,6 @@ public class User extends BaseEntity {
 
   User(
       UserId userId,
-      TenantId tenantId,
       String nickname,
       Account account,
       Password password,
@@ -43,7 +40,6 @@ public class User extends BaseEntity {
       LocalDateTime createTime,
       LocalDateTime updateTime) {
     this.userId = userId;
-    this.tenantId = tenantId;
     this.nickname = nickname;
     this.account = account;
     this.password = password;
@@ -63,7 +59,8 @@ public class User extends BaseEntity {
   public void removeRole(RoleId roleId) {
     Objects.requireNonNull(roleId, "");
 
-    if (!roleIds.remove(roleId)) throw new IllegalStateException("用户未拥有该角色");
+    if (!roleIds.remove(roleId))
+      throw new IllegalStateException("用户未拥有该角色");
 
     markUpdated();
   }
@@ -71,7 +68,8 @@ public class User extends BaseEntity {
   public void assignRole(RoleId roleId) {
     Objects.requireNonNull(roleId, "");
 
-    if (!roleIds.add(roleId)) throw new IllegalStateException("用户已拥有该角色");
+    if (!roleIds.add(roleId))
+      throw new IllegalStateException("用户已拥有该角色");
 
     markUpdated();
   }
@@ -81,14 +79,16 @@ public class User extends BaseEntity {
   }
 
   public void frozen() {
-    if (this.status == UserStatus.FROZEN) throw new IllegalStateException("用户状态已为冻结中");
+    if (this.status == UserStatus.FROZEN)
+      throw new IllegalStateException("用户状态已为冻结中");
 
     this.status = UserStatus.FROZEN;
     markUpdated();
   }
 
   public void normal() {
-    if (this.status == UserStatus.NORMAL) throw new IllegalStateException("用户状态已为正常");
+    if (this.status == UserStatus.NORMAL)
+      throw new IllegalStateException("用户状态已为正常");
 
     this.status = UserStatus.NORMAL;
     markUpdated();
@@ -126,10 +126,6 @@ public class User extends BaseEntity {
 
   public UserId getUserId() {
     return userId;
-  }
-
-  public TenantId getTenantId() {
-    return tenantId;
   }
 
   public String getNickname() {
@@ -182,7 +178,6 @@ public class User extends BaseEntity {
 
   public static User create(
       UserId userId,
-      TenantId tenantId,
       String nickname,
       Account account,
       Password password,
@@ -191,7 +186,6 @@ public class User extends BaseEntity {
       LocalDateTime createTime) {
     return new User(
         userId,
-        tenantId,
         nickname,
         account,
         password,
@@ -207,7 +201,6 @@ public class User extends BaseEntity {
 
   public static User reconstitute(
       UserId userId,
-      TenantId tenantId,
       String nickname,
       Account account,
       Password password,
@@ -221,7 +214,6 @@ public class User extends BaseEntity {
       LocalDateTime updateTime) {
     return new User(
         userId,
-        tenantId,
         nickname,
         account,
         password,

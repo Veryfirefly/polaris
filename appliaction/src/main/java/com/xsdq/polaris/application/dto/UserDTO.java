@@ -2,19 +2,16 @@ package com.xsdq.polaris.application.dto;
 
 import java.time.LocalDateTime;
 import java.util.Set;
+import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.model.user.Account;
-import com.xsdq.polaris.domain.model.user.Password;
-import com.xsdq.polaris.domain.model.user.UserId;
+import com.xsdq.polaris.domain.model.user.User;
 
 /**
  *
  * @author XiaoYu
  * @since 2026/9/16 11:19
  */
-public record UserDTO(Long userId,
-					  Long tenantId,
+public record UserDTO(long userId,
 					  String account,
 					  String password,
 					  String nickname,
@@ -22,8 +19,31 @@ public record UserDTO(Long userId,
 					  String contact,
 					  String address,
 					  String avatar,
-					  Short status,
-					  Set<Long> roleIds,
+					  short status,
+					  Set<RoleDTO> roles,
 					  LocalDateTime createTime,
 					  LocalDateTime updateTime) {
+
+	public Set<PermissionDTO> permissions() {
+		return roles.stream()
+				.flatMap(role -> role.permissions().stream())
+				.collect(Collectors.toSet());
+	}
+
+	public static UserDTO from(User user, Set<RoleDTO> roles) {
+		return new UserDTO(
+				user.getUserId().value(),
+				user.getAccount().value(),
+				user.getPassword().encodedValue(),
+				user.getNickname(),
+				user.getEmail().address(),
+				user.getContact(),
+				user.getAddress(),
+				user.getAvatar(),
+				user.getStatus().getStatus(),
+				roles,
+				user.getCreateTime(),
+				user.getUpdateTime()
+		);
+	}
 }

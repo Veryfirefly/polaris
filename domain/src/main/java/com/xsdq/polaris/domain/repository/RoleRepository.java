@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
 import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
@@ -29,6 +30,7 @@ public interface RoleRepository {
    * @param tenantId 租户id
    * @return corresponding roles
    */
+  @LaterSupported
   List<Role> findAll(TenantId tenantId);
 
   List<Role> findByIds(Collection<RoleId> ids);

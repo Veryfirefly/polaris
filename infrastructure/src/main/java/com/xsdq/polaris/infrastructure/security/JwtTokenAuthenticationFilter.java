@@ -28,8 +28,8 @@ public class JwtTokenAuthenticationFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       @Nonnull HttpServletRequest request,
       @Nonnull HttpServletResponse response,
-      @Nonnull FilterChain filterChain)
-      throws ServletException, IOException {
+      @Nonnull FilterChain filterChain
+  ) throws ServletException, IOException {
     PolarisUserDetails userDetails = tokenManager.getUserDetails(request);
     if (userDetails != null && notAuthenticatedWithSecurityContext()) {
       UsernamePasswordAuthenticationToken authenticationToken =

@@ -1,5 +1,8 @@
 package com.xsdq.polaris.domain.model.tenant;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
+
+@LaterSupported
 public enum TenantMenuStatus {
     DISABLED((short) 0),
     ENABLED((short) 1);

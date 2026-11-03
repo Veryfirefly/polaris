@@ -5,7 +5,8 @@ import java.util.Objects;
 public record RoleEntity(String entity) {
 
   public RoleEntity {
-    if (entity == null || entity.isBlank()) throw new IllegalArgumentException("角色实体不能为空");
+    if (entity == null || entity.isBlank())
+      throw new IllegalArgumentException("角色实体不能为空");
   }
 
   public static RoleEntity of(String entity) {

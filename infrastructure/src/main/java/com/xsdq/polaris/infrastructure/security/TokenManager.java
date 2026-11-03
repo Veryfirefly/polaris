@@ -58,7 +58,7 @@ public interface TokenManager {
   <T extends UserDetails> Collection<T> listUserDetails(TenantId tenantId) throws JwtException;
 
   /**
-   * Removes an existing credential using an access token; if the credential does not exist, no code
+   * Removes an existing credential using an access token; if the credential does not exist, no entity
    * is taken.
    *
    * @param userDetails Logged-in Credential Information for the Tenant
@@ -75,5 +75,6 @@ public interface TokenManager {
    * @return renewal access-token
    * @throws JwtException potential credential exceptions
    */
+  @Deprecated
   <T extends UserDetails> T renewalToken(T userDetails) throws JwtException;
 }

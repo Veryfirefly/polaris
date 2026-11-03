@@ -1,6 +1,6 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.tenant.TenantMenu;
 import com.xsdq.polaris.domain.model.tenant.TenantMenuStatus;
@@ -16,7 +16,7 @@ public final class TenantMenuAssembler {
 	public static TenantMenu toDomain(TenantMenuPO tenantMenuPO) {
 		return TenantMenu.reconstitute(
 				TenantId.of(tenantMenuPO.getTenantId()),
-				MenuId.of(tenantMenuPO.getMenuId()),
+				ResourceId.of(tenantMenuPO.getMenuId()),
 				TenantMenuStatus.of(tenantMenuPO.getStatus()),
 				tenantMenuPO.getCreateTime(),
 				tenantMenuPO.getUpdateTime()

@@ -3,6 +3,7 @@ package com.xsdq.polaris.domain.model.tenant;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import com.xsdq.polaris.common.annotation.LaterSupported;
 import com.xsdq.polaris.domain.BaseEntity;
 import com.xsdq.polaris.domain.model.user.UserId;
 
@@ -10,6 +11,7 @@ import com.xsdq.polaris.domain.model.user.UserId;
  * @author XiaoYu
  * @since 2026/8/11 16:43
  */
+@LaterSupported
 public class Tenant extends BaseEntity {
 
   private final TenantId id;

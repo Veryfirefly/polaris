@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.xsdq.polaris.domain.model.role.Permission;
-import com.xsdq.polaris.domain.model.role.PermissionCode;
+import com.xsdq.polaris.domain.model.role.PermissionEntity;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.infrastructure.mapper.PermissionMapper;
@@ -34,8 +34,8 @@ public class PermissionRepositoryImpl implements PermissionRepository {
     }
 
     @Override
-    public Optional<Permission> findByCode(PermissionCode code) {
-        PermissionPO permissionPO = permissionMapper.selectByCode(code.code());
+    public Optional<Permission> findByCode(PermissionEntity code) {
+        PermissionPO permissionPO = permissionMapper.selectByCode(code.entity());
         if (permissionPO == null)
             return Optional.empty();
 

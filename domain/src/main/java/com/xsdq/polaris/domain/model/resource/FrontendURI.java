@@ -1,4 +1,4 @@
-package com.xsdq.polaris.domain.model.menu;
+package com.xsdq.polaris.domain.model.resource;
 
 import java.net.URI;
 import java.net.URISyntaxException;

@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+	/**
+	 * 用户登录, <entity>/api/auth/logout</entity>请参考{@link com.xsdq.polaris.infrastructure.security.DefaultLogoutSuccessHandler}
+	 */
 	@PostMapping("/login")
 	public void login() {
 

@@ -2,7 +2,7 @@ package com.xsdq.polaris.domain.repository;
 
 
 import com.xsdq.polaris.domain.model.role.Permission;
-import com.xsdq.polaris.domain.model.role.PermissionCode;
+import com.xsdq.polaris.domain.model.role.PermissionEntity;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 
 import java.util.Collection;
@@ -17,7 +17,7 @@ public interface PermissionRepository {
 
   Optional<Permission> findById(PermissionId id);
 
-  Optional<Permission> findByCode(PermissionCode code);
+  Optional<Permission> findByCode(PermissionEntity code);
 
   List<Permission> findByIds(Collection<PermissionId> ids);
 

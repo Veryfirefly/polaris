@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
-import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.tenant.TenantMenu;
 import com.xsdq.polaris.domain.repository.TenantMenuRepository;
@@ -29,8 +29,8 @@ public class TenantMenuRepositoryImpl implements TenantMenuRepository {
 	}
 
 	@Override
-	public Optional<TenantMenu> findById(TenantId tenantId, MenuId menuId) {
-		TenantMenuPO tenantMenuPO = tenantMenuMapper.selectByPrimaryKey(tenantId.value(), menuId.value());
+	public Optional<TenantMenu> findById(TenantId tenantId, ResourceId resourceId) {
+		TenantMenuPO tenantMenuPO = tenantMenuMapper.selectByPrimaryKey(tenantId.value(), resourceId.value());
 		if (tenantMenuPO == null)
 			return Optional.empty();
 

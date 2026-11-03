@@ -1,10 +1,10 @@
-package com.xsdq.polaris.domain.model.menu;
+package com.xsdq.polaris.domain.model.resource;
 
 import java.time.LocalDateTime;
 
-public final class FrontendMenu extends AbstractMenu {
+public final class FrontendResource extends Resource {
 
-    private MenuName name;
+    private ResourceName name;
     private String component;
     private String redirect;
     private FrontendURI frontendUri;
@@ -16,13 +16,13 @@ public final class FrontendMenu extends AbstractMenu {
     private boolean hiddenChildrenInMenu;
     private String target;
 
-    FrontendMenu(
-            MenuId id,
-            MenuId parentId,
-            MenuType menuType,
+    FrontendResource(
+            ResourceId id,
+            ResourceId parentId,
+            ResourceType resourceType,
             LocalDateTime createTime,
             LocalDateTime updateTime,
-            MenuName name,
+            ResourceName name,
             String component,
             String redirect,
             FrontendURI frontendUri,
@@ -35,7 +35,7 @@ public final class FrontendMenu extends AbstractMenu {
             String target,
             String remark,
             String title) {
-        super(id, parentId, menuType,  remark, title, createTime, updateTime);
+        super(id, parentId, resourceType,  remark, title, createTime, updateTime);
         this.name = name;
         this.component = component;
         this.redirect = redirect;
@@ -49,7 +49,7 @@ public final class FrontendMenu extends AbstractMenu {
         this.target = target;
     }
 
-    public void changeMenuName(MenuName name) {
+    public void changeMenuName(ResourceName name) {
         this.name = name;
         markUpdated();
     }
@@ -140,7 +140,7 @@ public final class FrontendMenu extends AbstractMenu {
         markUpdated();
     }
 
-    public MenuName getName() {
+    public ResourceName getName() {
         return name;
     }
 
@@ -184,8 +184,8 @@ public final class FrontendMenu extends AbstractMenu {
         return target;
     }
 
-    public static FrontendMenu createDirectory(MenuId id,
-                                               MenuName name,
+    public static FrontendResource createDirectory(ResourceId id,
+                                               ResourceName name,
                                                FrontendURI frontendUri,
                                                String redirect,
                                                int sort,
@@ -194,10 +194,10 @@ public final class FrontendMenu extends AbstractMenu {
                                                boolean hidden,
                                                String remark,
                                                LocalDateTime createTime) {
-        return new FrontendMenu(
+        return new FrontendResource(
                 id,
                 DEFAULT_PARENT_ID,
-                MenuType.DIRECTORY,
+                ResourceType.DIRECTORY,
                 createTime,
                 createTime,
                 name,
@@ -216,9 +216,9 @@ public final class FrontendMenu extends AbstractMenu {
         );
     }
 
-    public static FrontendMenu createMenu(MenuId id,
-                                          MenuId parentId,
-                                          MenuName name,
+    public static FrontendResource createMenu(ResourceId id,
+                                          ResourceId parentId,
+                                          ResourceName name,
                                           FrontendURI frontendUri,
                                           String component,
                                           int sort,
@@ -231,10 +231,10 @@ public final class FrontendMenu extends AbstractMenu {
                                           String target,
                                           String remark,
                                           LocalDateTime createTime) {
-        return new FrontendMenu(
+        return new FrontendResource(
                 id,
                 parentId,
-                MenuType.MENU,
+                ResourceType.MENU,
                 createTime,
                 createTime,
                 name,
@@ -253,12 +253,12 @@ public final class FrontendMenu extends AbstractMenu {
         );
     }
 
-    public static FrontendMenu reconstitute(MenuId id,
-                                            MenuId parentId,
-                                            MenuType menuType,
+    public static FrontendResource reconstitute(ResourceId id,
+                                            ResourceId parentId,
+                                            ResourceType resourceType,
                                             LocalDateTime createTime,
                                             LocalDateTime updateTime,
-                                            MenuName name,
+                                            ResourceName name,
                                             String component,
                                             String redirect,
                                             FrontendURI frontendUri,
@@ -271,10 +271,10 @@ public final class FrontendMenu extends AbstractMenu {
                                             String target,
                                             String remark,
                                             String title) {
-        return new FrontendMenu(
+        return new FrontendResource(
                 id,
                 parentId,
-                menuType,
+                resourceType,
                 createTime,
                 updateTime,
                 name,
@@ -293,9 +293,9 @@ public final class FrontendMenu extends AbstractMenu {
         );
     }
 
-    public static FrontendMenu toFrontendMenu(AbstractMenu menu) {
+    public static FrontendResource toFrontendResource(Resource menu) {
         if (!menu.isFrontendMenu())
             throw new IllegalStateException("Not a frontend menu");
-        return (FrontendMenu) menu;
+        return (FrontendResource) menu;
     }
 }

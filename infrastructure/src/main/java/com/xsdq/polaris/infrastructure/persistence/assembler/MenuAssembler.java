@@ -1,13 +1,13 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.menu.AbstractMenu;
-import com.xsdq.polaris.domain.model.menu.BackendMenu;
-import com.xsdq.polaris.domain.model.menu.BackendURI;
-import com.xsdq.polaris.domain.model.menu.FrontendMenu;
-import com.xsdq.polaris.domain.model.menu.FrontendURI;
-import com.xsdq.polaris.domain.model.menu.MenuId;
-import com.xsdq.polaris.domain.model.menu.MenuName;
-import com.xsdq.polaris.domain.model.menu.MenuType;
+import com.xsdq.polaris.domain.model.resource.Resource;
+import com.xsdq.polaris.domain.model.resource.BackendResource;
+import com.xsdq.polaris.domain.model.resource.BackendURI;
+import com.xsdq.polaris.domain.model.resource.FrontendResource;
+import com.xsdq.polaris.domain.model.resource.FrontendURI;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
+import com.xsdq.polaris.domain.model.resource.ResourceName;
+import com.xsdq.polaris.domain.model.resource.ResourceType;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.infrastructure.persistence.MenuPO;
 
@@ -18,13 +18,13 @@ import com.xsdq.polaris.infrastructure.persistence.MenuPO;
  */
 public class MenuAssembler {
 
-	public static AbstractMenu toDomain(MenuPO menuPO) {
-		MenuType type = MenuType.of(menuPO.getType());
+	public static Resource toDomain(MenuPO menuPO) {
+		ResourceType type = ResourceType.of(menuPO.getType());
 
 		return switch (type) {
-			case API -> BackendMenu.reconstitute(
-					MenuId.of(menuPO.getId()),
-					MenuId.of(menuPO.getParentId()),
+			case API -> BackendResource.reconstitute(
+					ResourceId.of(menuPO.getId()),
+					ResourceId.of(menuPO.getParentId()),
 					type,
 					menuPO.getCreateTime(),
 					menuPO.getUpdateTime(),
@@ -33,13 +33,13 @@ public class MenuAssembler {
 					menuPO.getRemark(),
 					menuPO.getTitle()
 			);
-			case DIRECTORY, MENU -> FrontendMenu.reconstitute(
-					MenuId.of(menuPO.getId()),
-					MenuId.of(menuPO.getParentId()),
+			case DIRECTORY, MENU -> FrontendResource.reconstitute(
+					ResourceId.of(menuPO.getId()),
+					ResourceId.of(menuPO.getParentId()),
 					type,
 					menuPO.getCreateTime(),
 					menuPO.getUpdateTime(),
-					MenuName.of(menuPO.getName()),
+					ResourceName.of(menuPO.getName()),
 					menuPO.getComponent(),
 					menuPO.getRedirect(),
 					FrontendURI.create(menuPO.getRedirect()),
@@ -56,19 +56,19 @@ public class MenuAssembler {
 		};
 	}
 
-	public static MenuPO toPO(AbstractMenu menu) {
+	public static MenuPO toPO(Resource menu) {
 		return switch (menu.getType()) {
-			case API -> convertFromBackendMenu((BackendMenu) menu);
-			case DIRECTORY, MENU -> convertFromFrontendMenu((FrontendMenu) menu);
+			case API -> convertFromBackendMenu((BackendResource) menu);
+			case DIRECTORY, MENU -> convertFromFrontendMenu((FrontendResource) menu);
 		};
 	}
 
-	private static MenuPO convertFromBackendMenu(BackendMenu menu) {
+	private static MenuPO convertFromBackendMenu(BackendResource menu) {
 		BackendURI backendUri = menu.getBackendUri();
 		MenuPO menuPO = new MenuPO();
 		menuPO.setId(menu.getId().value());
 		menuPO.setParentId(menu.getParentId().value());
-		menuPO.setType(menu.getType().type());
+		menuPO.setType(menu.getType().value());
 		menuPO.setUrl(backendUri.uri().toString());
 		menuPO.setMethod(backendUri.method());
 		menuPO.setPermissionId(menu.getPermissionId().value());
@@ -79,11 +79,11 @@ public class MenuAssembler {
 		return menuPO;
 	}
 
-	private static MenuPO convertFromFrontendMenu(FrontendMenu menu) {
+	private static MenuPO convertFromFrontendMenu(FrontendResource menu) {
 		MenuPO menuPO = new MenuPO();
 		menuPO.setId(menu.getId().value());
 		menuPO.setParentId(menu.getParentId().value());
-		menuPO.setType(menu.getType().type());
+		menuPO.setType(menu.getType().value());
 		menuPO.setName(menu.getName().name());
 		menuPO.setComponent(menu.getComponent());
 		menuPO.setRedirect(menu.getRedirect());

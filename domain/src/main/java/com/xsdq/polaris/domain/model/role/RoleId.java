@@ -5,7 +5,8 @@ import java.util.Objects;
 public record RoleId(long value) {
 
   public RoleId {
-    if (value < 0) throw new IllegalArgumentException("非法的角色id");
+    if (value < 0)
+      throw new IllegalArgumentException("非法的角色id");
   }
 
   @Override

@@ -1,7 +1,7 @@
 package com.xsdq.polaris.domain.policy;
 
 
-import com.xsdq.polaris.domain.model.role.PermissionCode;
+import com.xsdq.polaris.domain.model.role.PermissionEntity;
 
 /**
  * @author XiaoYu
@@ -9,5 +9,5 @@ import com.xsdq.polaris.domain.model.role.PermissionCode;
  */
 public interface PermissionActionValidatePolicy {
 
-  void validate(PermissionCode action) throws IllegalArgumentException;
+  void validate(PermissionEntity entity) throws IllegalArgumentException;
 }

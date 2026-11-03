@@ -5,15 +5,10 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.user.UserStatus;
-import com.xsdq.polaris.domain.service.PermissionDomainService;
 import com.xsdq.polaris.infrastructure.cache.CacheAbility;
-import com.xsdq.polaris.infrastructure.utils.ApplicationUtils;
 import lombok.Data;
 
 import org.springframework.security.core.GrantedAuthority;
@@ -23,7 +18,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 public class PolarisUserDetails implements UserDetails, CacheAbility {
 
   private Long id;
-  private Long tenantId;
   private String account;
   private String password;
   private String nickname;
@@ -42,22 +36,11 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
   private long loginTimeMs;
   private long expireTimeMs;
 
+  private Collection<GrantedAuthority> authorities;
+
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
-    return ApplicationUtils.getBean(PermissionDomainService.class)
-            .listEffectivePermissions(
-                TenantId.of(tenantId),
-                roleIds.stream()
-                        .map(RoleId::of)
-                        .collect(Collectors.toSet())
-            )
-            .stream()
-            .map(permission ->
-                    new PermissionGrantedAuthority(
-                            permission.getName(),
-                            permission.getCode().code())
-            )
-            .collect(Collectors.toSet());
+    return authorities;
   }
 
   @JsonIgnore
@@ -96,8 +79,8 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
     return UserStatus.of(status) == UserStatus.NORMAL;
   }
 
-  public Long tenantId() {
-    return tenantId;
+  public boolean shouldLoadAuthorities() {
+    return authorities == null || authorities.isEmpty();
   }
 
   @JsonIgnore

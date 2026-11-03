@@ -6,12 +6,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.menu.BackendMenu;
-import com.xsdq.polaris.domain.model.menu.MenuId;
+import com.xsdq.polaris.domain.model.resource.BackendResource;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.tenant.TenantMenu;
-import com.xsdq.polaris.domain.repository.MenuRepository;
+import com.xsdq.polaris.domain.repository.ResourceRepository;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 import com.xsdq.polaris.domain.repository.TenantMenuRepository;
 
@@ -20,38 +20,38 @@ import com.xsdq.polaris.domain.repository.TenantMenuRepository;
  * @author XiaoYu
  * @since 2026/9/3 18:06
  */
-public class MenuDomainService {
+public class ResourceDomainService {
 
 	private final RoleRepository roleRepository;
 	private final TenantMenuRepository tenantMenuRepository;
-	private final MenuRepository menuRepository;
+	private final ResourceRepository resourceRepository;
 
-	public MenuDomainService(RoleRepository roleRepository,
+	public ResourceDomainService(RoleRepository roleRepository,
 							 TenantMenuRepository tenantMenuRepository,
-							 MenuRepository menuRepository) {
+							 ResourceRepository resourceRepository) {
 		this.roleRepository = roleRepository;
 		this.tenantMenuRepository = tenantMenuRepository;
-		this.menuRepository = menuRepository;
+		this.resourceRepository = resourceRepository;
 	}
 
-	public List<BackendMenu> listEffectiveBackendMenus(TenantId tenantId, Set<RoleId> roleIds) {
-		Set<MenuId> enabledMenuIds = tenantMenuRepository.findAllByTenantId(tenantId)
+	public List<BackendResource> listEffectiveBackendMenus(TenantId tenantId, Set<RoleId> roleIds) {
+		Set<ResourceId> enabledResourceIds = tenantMenuRepository.findAllByTenantId(tenantId)
 				.stream()
 				.filter(TenantMenu::isEnabled)
 				.map(TenantMenu::getMenuId)
 				.collect(Collectors.toSet());
 
-		if (enabledMenuIds.isEmpty())
+		if (enabledResourceIds.isEmpty())
 			return Collections.emptyList();
 
-		Set<MenuId> effectiveMenuIds = roleIds.stream()
+		Set<ResourceId> effectiveResourceIds = roleIds.stream()
 				.map(roleRepository::findById)
 				.filter(Optional::isPresent)
 				.map(Optional::get)
 				.flatMap(role -> role.getMenuIds().stream())
-				.filter(enabledMenuIds::contains)
+				.filter(enabledResourceIds::contains)
 				.collect(Collectors.toSet());
 
-		return menuRepository.findAllBackendMenusByIds(effectiveMenuIds);
+		return resourceRepository.findAllBackendResourcesByIds(effectiveResourceIds);
 	}
 }

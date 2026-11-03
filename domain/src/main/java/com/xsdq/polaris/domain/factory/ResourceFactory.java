@@ -1,15 +1,15 @@
 package com.xsdq.polaris.domain.factory;
 
-import com.xsdq.polaris.domain.model.menu.*;
+import com.xsdq.polaris.domain.model.resource.*;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-public final class MenuFactory {
+public final class ResourceFactory {
 
-    public static FrontendMenu createDirectory(MenuId id,
-                                               MenuName name,
+    public static FrontendResource createDirectory(ResourceId id,
+                                               ResourceName name,
                                                FrontendURI frontendUri,
                                                String redirect,
                                                int sort,
@@ -23,7 +23,7 @@ public final class MenuFactory {
         if (title == null || title.isBlank())
             throw new IllegalArgumentException("必须为目录菜单配置名称用于页面显示");
 
-        return FrontendMenu.createDirectory(
+        return FrontendResource.createDirectory(
                 Objects.requireNonNull(id, "参数异常!菜单ID不能为null"),
                 Objects.requireNonNull(name, "参数异常!菜单名称不能为null"),
                 Objects.requireNonNull(frontendUri, "参数异常!菜单路由路径不能为null"),
@@ -37,9 +37,9 @@ public final class MenuFactory {
         );
     }
 
-    public static FrontendMenu createMenu(MenuId id,
-                                          MenuId parentId,
-                                          MenuName name,
+    public static FrontendResource createMenu(ResourceId id,
+                                          ResourceId parentId,
+                                          ResourceName name,
                                           FrontendURI frontendUri,
                                           String component,
                                           int sort,
@@ -59,7 +59,7 @@ public final class MenuFactory {
         if (title == null || title.isBlank())
             throw new IllegalArgumentException("必须为子菜单配置名称用于页面显示");
 
-        return FrontendMenu.createMenu(
+        return FrontendResource.createMenu(
                 Objects.requireNonNull(id, "参数异常!菜单ID不能为null"),
                 Objects.requireNonNull(parentId, "参数异常!关联父菜单ID不能为null"),
                 Objects.requireNonNull(name, "参数异常!菜单名称不能为null"),
@@ -77,8 +77,8 @@ public final class MenuFactory {
         );
     }
 
-    public static BackendMenu createBackendApi(MenuId id,
-                                               MenuId parentId,
+    public static BackendResource createBackendApi(ResourceId id,
+                                               ResourceId parentId,
                                                BackendURI backendUri,
                                                PermissionId permissionId,
                                                String remark,
@@ -93,7 +93,7 @@ public final class MenuFactory {
         if (title == null || title.isBlank())
             throw new IllegalArgumentException("必须为资源菜单配置名称用于页面显示");
 
-        return BackendMenu.create(
+        return BackendResource.create(
                 Objects.requireNonNull(id, "参数异常!菜单ID不能为null"),
                 parentId,
                 backendUri,

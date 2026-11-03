@@ -1,13 +1,13 @@
-package com.xsdq.polaris.domain.model.menu;
+package com.xsdq.polaris.domain.model.resource;
 
 import java.util.Objects;
 
-public record MenuId(long value) {
+public record ResourceId(long value) {
 
   @Override
   public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
-    MenuId that = (MenuId) o;
+    ResourceId that = (ResourceId) o;
     return value == that.value;
   }
 
@@ -16,7 +16,7 @@ public record MenuId(long value) {
     return Objects.hashCode(value);
   }
 
-  public static MenuId of(long id) {
-    return new MenuId(id);
+  public static ResourceId of(long id) {
+    return new ResourceId(id);
   }
 }

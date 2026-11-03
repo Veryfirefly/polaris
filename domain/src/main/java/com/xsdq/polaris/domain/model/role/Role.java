@@ -8,8 +8,7 @@ import java.util.Set;
 
 import com.xsdq.polaris.common.utils.Util;
 import com.xsdq.polaris.domain.BaseEntity;
-import com.xsdq.polaris.domain.model.menu.MenuId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
+import com.xsdq.polaris.domain.model.resource.ResourceId;
 
 /**
  * @author XiaoYu
@@ -18,42 +17,35 @@ import com.xsdq.polaris.domain.model.tenant.TenantId;
 public class Role extends BaseEntity {
 
   private final RoleId roleId;
-  private final TenantId tenantId;
   private String name;
   private final RoleEntity entity;
   private String description;
   private RoleStatus status;
   private final Set<PermissionId> permissionIds;
-  private final Set<MenuId> menuIds;
+  private final Set<ResourceId> resourceIds;
 
   Role(
       RoleId roleId,
-      TenantId tenantId,
       String name,
       RoleEntity entity,
       String description,
       RoleStatus status,
       Set<PermissionId> permissionIds,
-      Set<MenuId> menuIds,
+      Set<ResourceId> resourceIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
     this.roleId = roleId;
-    this.tenantId = tenantId;
     this.name = name;
     this.entity = entity;
     this.description = description;
     this.status = status;
     this.permissionIds = Util.copyHashSetIfPresent(permissionIds);
-    this.menuIds = (menuIds == null) ? new HashSet<>() : new HashSet<>(menuIds);
+    this.resourceIds = (resourceIds == null) ? new HashSet<>() : new HashSet<>(resourceIds);
     super(createTime, updateTime);
   }
 
   public boolean hasPermission(PermissionId permissionId) {
     return permissionIds.contains(permissionId);
-  }
-
-  public boolean belongsTenant(TenantId tenantId) {
-    return this.tenantId.equals(tenantId);
   }
 
   public void grantPermission(PermissionId permissionId) {
@@ -70,19 +62,19 @@ public class Role extends BaseEntity {
     markUpdated();
   }
 
-  public boolean hasMenu(MenuId menuId) {
-    return menuIds.contains(menuId);
+  public boolean hasMenu(ResourceId resourceId) {
+    return resourceIds.contains(resourceId);
   }
 
-  public void assignMenu(MenuId menuId) {
-    if (!menuIds.add(menuId))
+  public void assignMenu(ResourceId resourceId) {
+    if (!resourceIds.add(resourceId))
       throw new IllegalStateException("已为当前角色分配该菜单");
 
     markUpdated();
   }
 
-  public void removeMenu(MenuId menuId) {
-    if (!menuIds.remove(menuId))
+  public void removeMenu(ResourceId resourceId) {
+    if (!resourceIds.remove(resourceId))
       throw new IllegalStateException("已为当前角色移除该菜单");
 
     markUpdated();
@@ -126,10 +118,6 @@ public class Role extends BaseEntity {
     return roleId;
   }
 
-  public TenantId getTenantId() {
-    return tenantId;
-  }
-
   public String getName() {
     return name;
   }
@@ -150,44 +138,41 @@ public class Role extends BaseEntity {
     return Collections.unmodifiableSet(permissionIds);
   }
 
-  public Set<MenuId> getMenuIds() {
-    return menuIds;
+  public Set<ResourceId> getMenuIds() {
+    return resourceIds;
   }
 
   public static Role create(
       RoleId roleId,
-      TenantId tenantId,
       String name,
       RoleEntity entity,
       String description,
       Set<PermissionId> permissionIds,
-      Set<MenuId> menuIds,
+      Set<ResourceId> resourceIds,
       LocalDateTime createTime) {
     return new Role(
         roleId,
-        tenantId,
         name,
         entity,
         description,
         RoleStatus.ENABLED,
         permissionIds,
-        menuIds,
+            resourceIds,
         createTime,
         createTime);
   }
 
   public static Role reconstitute(
       RoleId roleId,
-      TenantId tenantId,
       String name,
       RoleEntity entity,
       String description,
       RoleStatus status,
       Set<PermissionId> permissionIds,
-      Set<MenuId> menuIds,
+      Set<ResourceId> resourceIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
     return new Role(
-        roleId, tenantId, name, entity, description, status, permissionIds, menuIds, createTime, updateTime);
+        roleId, name, entity, description, status, permissionIds, resourceIds, createTime, updateTime);
   }
 }

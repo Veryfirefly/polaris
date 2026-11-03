@@ -14,20 +14,23 @@ public class Permission extends BaseEntity {
 
   private final PermissionId id;
   private String name;
-  private final PermissionCode code;
+  private final PermissionEntity entity;
   private String description;
+  private PermissionStatus status;
 
   Permission(
       PermissionId id,
       String name,
-      PermissionCode code,
+      PermissionEntity entity,
       String description,
+      PermissionStatus status,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
     this.id = id;
     this.name = name;
-    this.code = code;
+    this.entity = entity;
     this.description = description;
+    this.status = status;
     super(createTime, updateTime);
   }
 
@@ -52,6 +55,24 @@ public class Permission extends BaseEntity {
     markUpdated();
   }
 
+  public void disable() {
+    if (this.status == PermissionStatus.DISABLED)
+      throw new IllegalStateException("修改失败, 该权限已为禁用状态");
+    this.status = PermissionStatus.DISABLED;
+    markUpdated();
+  }
+
+  public void enable() {
+    if (this.status == PermissionStatus.ENABLED)
+      throw new IllegalStateException("修改失败, 该权限已为启用状态");
+    this.status = PermissionStatus.ENABLED;
+    markUpdated();
+  }
+
+  public boolean isEnabled() {
+    return this.status == PermissionStatus.ENABLED;
+  }
+
   public PermissionId getId() {
     return id;
   }
@@ -60,12 +81,16 @@ public class Permission extends BaseEntity {
     return name;
   }
 
-  public PermissionCode getCode() {
-    return code;
+  public PermissionEntity getEntity() {
+    return entity;
   }
 
   public String getDescription() {
     return description;
+  }
+
+  public PermissionStatus getStatus() {
+    return status;
   }
 
   @Override
@@ -83,20 +108,21 @@ public class Permission extends BaseEntity {
   public static Permission create(
       PermissionId id,
       String name,
-      PermissionCode code,
+      PermissionEntity entity,
       String description,
       LocalDateTime createTime) {
     return new Permission(
-        id, name, code, description, createTime, createTime);
+        id, name, entity, description, PermissionStatus.ENABLED, createTime, createTime);
   }
 
   public static Permission reconstitute(
       PermissionId id,
       String name,
-      PermissionCode code,
+      PermissionEntity entity,
       String description,
+      PermissionStatus status,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
-	  return new Permission(id, name, code, description, createTime, updateTime);
+	  return new Permission(id, name, entity, description, status, createTime, updateTime);
   }
 }
