@@ -34,9 +34,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtTokenManager implements TokenManager {
 
-  private static final String ACCESS_TOKEN_PREFIX = "Bearer ";
-  private static final String USER_TOKEN_CACHE_KEY = "polaris:users:token";
-
   private final Logger log = LoggerFactory.getLogger(getClass());
 
   private final SecretKey secretKey;
@@ -51,7 +48,7 @@ public class JwtTokenManager implements TokenManager {
 
   @Deprecated
   private final RedisTemplate<String, Serializable> redisTemplate;
-  private final HashOperations<String, String, Serializable> hashOperations;
+  private final HashOperations<String, String, Serializable> hashOperations; // user信息可能会面临多个单字段更新, 所以使用hash
   private final PermissionAppService permissionAppService;
 
   public JwtTokenManager(PolarisSecurityProperties securityProps,
@@ -107,7 +104,7 @@ public class JwtTokenManager implements TokenManager {
       }
 
       if (log.isDebugEnabled()) {
-        log.debug("已加载用户权限, 用户'{}:{}'共拥有'{}'权限: {}", userDetails.getAccount(), userId, authorities.size(), authorities);
+        log.debug("用户'{}:{}'已加载权限, 共拥有'{}'权限: {}", userDetails.getAccount(), userId, authorities.size(), authorities);
       }
 
       userDetails.setAuthorities(authorities);

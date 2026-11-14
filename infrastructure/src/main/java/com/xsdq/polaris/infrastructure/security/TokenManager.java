@@ -17,6 +17,8 @@ public interface TokenManager {
 
   String AUTHORIZATION_HEADER = "Authorization";
 
+  String ACCESS_TOKEN_PREFIX = "Bearer ";
+
   /**
    * Retrieve the corresponding credentials using the access token.
    *
