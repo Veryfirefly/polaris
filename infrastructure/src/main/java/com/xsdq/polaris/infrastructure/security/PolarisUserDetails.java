@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.xsdq.polaris.domain.model.user.UserStatus;
 import com.xsdq.polaris.infrastructure.cache.CacheAbility;
 import lombok.Data;
@@ -36,6 +37,7 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
   private long loginTimeMs;
   private long expireTimeMs;
 
+  @JsonDeserialize(contentAs = PermissionGrantedAuthority.class)
   private Collection<GrantedAuthority> authorities;
 
   @Override
@@ -85,10 +87,14 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
 
   @JsonIgnore
   public boolean canRenewal(Duration timeToRefresh) {
-    Instant now = Instant.now();
-    Instant expireInstant = Instant.ofEpochMilli(expireTimeMs);
-    Duration absDiff = Duration.between(now, expireInstant).abs();
-    return absDiff.compareTo(timeToRefresh) <= 0;
+    Duration remaining = Duration.between(Instant.now(), Instant.ofEpochMilli(expireTimeMs));
+    // 已过期的会话不允许续期, 仅在剩余有效期进入刷新窗口时才续期.
+    return !remaining.isNegative() && remaining.compareTo(timeToRefresh) <= 0;
+  }
+
+  @JsonIgnore
+  public boolean isExpired() {
+    return Instant.now().isAfter(Instant.ofEpochMilli(expireTimeMs));
   }
 
   public void renewal(Duration timeToLive) {

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.xsdq.polaris.infrastructure.cache.PermissionCache;
+import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import jakarta.annotation.Nonnull;
 import java.io.Serializable;
 import java.time.Duration;
@@ -68,6 +70,17 @@ public class CacheConfiguration {
     redisTemplate.afterPropertiesSet();
 
     return redisTemplate;
+  }
+
+  @Bean
+  public UserDetailsCache userDetailsCache(
+      RedisTemplate<String, Serializable> redisTemplate, ObjectMapper objectMapper) {
+    return new UserDetailsCache(redisTemplate, objectMapper);
+  }
+
+  @Bean
+  public PermissionCache permissionCache(RedisTemplate<String, Serializable> redisTemplate) {
+    return new PermissionCache(redisTemplate);
   }
 
   private ObjectMapper createCachingObjectMapper() {

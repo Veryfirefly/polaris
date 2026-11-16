@@ -17,7 +17,7 @@
         <module>common</module>
         <module>domain</module>
         <module>console</module>
-        <module>appliaction</module>
+        <module>application</module>
     </modules>
 
     <developers>

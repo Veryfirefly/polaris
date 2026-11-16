@@ -1,6 +1,5 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.xsdq.polaris.domain.model.tenant.TenantId;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -50,14 +49,13 @@ public interface TokenManager {
   <T extends UserDetails> GeneratedToken createToken(T userDetails) throws JwtException;
 
   /**
-   * Returns the logged-in credential information associated with the tenant. <strong> Key
-   * information requires anonymization.</strong>
+   * Returns a read-only anonymized view of every live session. <strong> Credential information is
+   * never exposed.</strong>
    *
-   * @return Logged-in Credential Information for the Tenant
-   * @param tenantId Tenant Information
+   * @return anonymized session views of all live sessions
    * @throws JwtException potential credential exceptions
    */
-  <T extends UserDetails> Collection<T> listUserDetails(TenantId tenantId) throws JwtException;
+  Collection<UserSessionView> listUserSessions() throws JwtException;
 
   /**
    * Removes an existing credential using an access token; if the credential does not exist, no entity

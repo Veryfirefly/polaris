@@ -1,21 +1,17 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import javax.crypto.SecretKey;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xsdq.polaris.application.dto.PermissionDTO;
 import com.xsdq.polaris.application.query.RetrievePermissionQuery;
 import com.xsdq.polaris.application.service.PermissionAppService;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
+import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import com.xsdq.polaris.infrastructure.security.autoconfigure.PolarisSecurityProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -24,8 +20,6 @@ import io.jsonwebtoken.Jwts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.springframework.data.redis.core.HashOperations;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -39,29 +33,22 @@ public class JwtTokenManager implements TokenManager {
   private final SecretKey secretKey;
   private final Duration timeToLive;
   private final Duration timeToRefresh;
-  private final ObjectMapper objectMapper;
+  private final UserDetailsCache userDetailsCache;
+  private final PermissionAppService permissionAppService;
 
   // polaris:users:{userId} -> userDetails
   // polaris:users:token ->(hash) key{userId} : token
   // polaris:roles:{roleId} -> role info
   // polaris:permissions:{permissionId} -> permission info
 
-  @Deprecated
-  private final RedisTemplate<String, Serializable> redisTemplate;
-  private final HashOperations<String, String, Serializable> hashOperations; // user信息可能会面临多个单字段更新, 所以使用hash
-  private final PermissionAppService permissionAppService;
-
   public JwtTokenManager(PolarisSecurityProperties securityProps,
-                         RedisTemplate<String, Serializable> redisTemplate,
-                         ObjectMapper objectMapper,
+                         UserDetailsCache userDetailsCache,
                          PermissionAppService permissionAppService) {
     this.timeToLive = securityProps.getToken().getTimeToLive();
     this.timeToRefresh = securityProps.getToken().getTimeToRefresh();
     this.secretKey = securityProps.getToken().signingKey();
-    this.redisTemplate = redisTemplate;
-    this.objectMapper = objectMapper;
-    this.hashOperations = redisTemplate.opsForHash();
-	this.permissionAppService = permissionAppService;
+    this.userDetailsCache = userDetailsCache;
+    this.permissionAppService = permissionAppService;
   }
 
   @SuppressWarnings("unchecked")
@@ -76,7 +63,7 @@ public class JwtTokenManager implements TokenManager {
 
     Claims claims = buildJwtParser().parseSignedClaims(token).getPayload();
     long userId = Long.parseLong(claims.getSubject());
-    PolarisUserDetails userDetails = retrieveUserDetailsFromCache(userId);
+    PolarisUserDetails userDetails = userDetailsCache.find(userId);
 
     if (userDetails == null) {
       // 给定的token未获取到UserDetails时, 则代表登录状态已过期.
@@ -84,10 +71,16 @@ public class JwtTokenManager implements TokenManager {
       return null;
     }
 
+    if (userDetails.isExpired()) {
+      // 超过有效期的会话按未登录处理, 顺手清理缓存与token索引.
+      userDetailsCache.evict(userId);
+      return null;
+    }
+
     if (userDetails.canRenewal(timeToRefresh)) {
       userDetails.renewal(timeToLive);
       long newExpireTimeMs = userDetails.getExpireTimeMs();
-      hashOperations.put(buildUsersCacheKey(userId), "expireTimeMs", newExpireTimeMs);
+      userDetailsCache.updateExpireTime(userId, newExpireTimeMs, timeToLive);
 
       if (log.isDebugEnabled()) {
         log.debug("用户'{}:{}'登录凭证(token)过期时间已续期至'{}'", userDetails.getAccount(), userId, Instant.ofEpochMilli(newExpireTimeMs));
@@ -125,16 +118,21 @@ public class JwtTokenManager implements TokenManager {
             .compact();
 
     pud.setToken(token);
+    pud.setLoginTimeMs(System.currentTimeMillis());
+    // 初始化会话有效期, 后续每次续期都会刷新该时间.
+    pud.renewal(timeToLive);
 
-    storeUserDetailsToCache(pud);
+    userDetailsCache.save(pud, timeToLive);
 
     return new GeneratedToken(token, timeToLive.toMillis());
   }
 
   @Override
-  public <T extends UserDetails> Collection<T> listUserDetails(TenantId tenantId) throws JwtException {
-    // todo
-    return List.of();
+  public Collection<UserSessionView> listUserSessions() throws JwtException {
+    return userDetailsCache.findAll()
+            .stream()
+            .map(UserSessionView::from)
+            .toList();
   }
 
   @Override
@@ -142,13 +140,25 @@ public class JwtTokenManager implements TokenManager {
     ensurePrincipalNotFoundIfThrowing(userDetails);
 
     PolarisUserDetails details = (PolarisUserDetails) userDetails;
-
-//    redisTemplate.delete("polaris:%d:user:%s".formatted(details.tenantId(), details.getUser().getId().toString()));
+    userDetailsCache.evict(details.getId());
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public <T extends UserDetails> T renewalToken(T userDetails) throws JwtException {
-    throw new UnsupportedOperationException();
+    ensurePrincipalNotFoundIfThrowing(userDetails);
+
+    PolarisUserDetails pud = (PolarisUserDetails) userDetails;
+    if (pud.canRenewal(timeToRefresh)) {
+      pud.renewal(timeToLive);
+      userDetailsCache.updateExpireTime(pud.getId(), pud.getExpireTimeMs(), timeToLive);
+
+      if (log.isDebugEnabled()) {
+        log.debug("用户'{}:{}'登录凭证(token)过期时间已续期至'{}'", pud.getAccount(), pud.getId(), Instant.ofEpochMilli(pud.getExpireTimeMs()));
+      }
+    }
+
+    return (T) pud;
   }
 
   private JwtParser buildJwtParser() {
@@ -157,31 +167,8 @@ public class JwtTokenManager implements TokenManager {
 			  .build();
   }
 
-  private PolarisUserDetails retrieveUserDetailsFromCache(long userId) {
-    Map<String, Serializable> hashValues = hashOperations.entries(buildUsersCacheKey(userId));
-    if (hashValues.isEmpty()) {
-      // 通过不存在的key从redis取出来的Map永远不会为null, 所以需要对该Map的元素判空.
-      // 只有当Map不为空时, 才能生成UserDetails对象.
-      return null;
-    }
-    return objectMapper.convertValue(hashValues, PolarisUserDetails.class);
-  }
-
-  private void storeUserDetailsToCache(PolarisUserDetails userDetails) {
-    redisTemplate.opsForValue()
-            .set(buildUsersCacheKey(userDetails.getId()), userDetails, timeToLive);
-  }
-
   private void ensurePrincipalNotFoundIfThrowing(UserDetails userDetails) {
     if (userDetails == null)
       throw new AuthenticationCredentialsNotFoundException("登录凭证已过期, 请重新登录");
-  }
-
-  private static String buildUsersCacheKey(long userId) {
-    return "polaris:users:" + userId;
-  }
-
-  private static String buildRolesCacheKey(long roleId) {
-    return "polaris:roles:" + roleId;
   }
 }
