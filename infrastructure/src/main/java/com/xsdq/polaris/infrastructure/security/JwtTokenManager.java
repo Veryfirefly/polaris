@@ -61,7 +61,13 @@ public class JwtTokenManager implements TokenManager {
       throw new IllegalArgumentException("无效凭证");
     }
 
-    Claims claims = buildJwtParser().parseSignedClaims(token).getPayload();
+    // 剥离 "Bearer " 前缀后再解析签名令牌
+    String rawToken = token.substring(ACCESS_TOKEN_PREFIX.length());
+    if (rawToken.isBlank()) {
+      throw new AuthenticationCredentialsNotFoundException("登录凭证已过期, 请重新登录");
+    }
+
+    Claims claims = buildJwtParser().parseSignedClaims(rawToken).getPayload();
     long userId = Long.parseLong(claims.getSubject());
     PolarisUserDetails userDetails = userDetailsCache.find(userId);
 
@@ -87,21 +93,21 @@ public class JwtTokenManager implements TokenManager {
       }
     }
 
-    if (userDetails.shouldLoadAuthorities()) {
-      Set<PermissionDTO> permissions = permissionAppService.retrieveEffectivePermissions(
-              RetrievePermissionQuery.create(userDetails.getRoleIds()));
+    // 权限不缓存在会话里, 每次请求都从角色/权限缓存重新解析:
+    // 角色所拥有权限的变更在下一个请求立即生效(零延迟).
+    Set<PermissionDTO> permissions = permissionAppService.retrieveEffectivePermissions(
+            RetrievePermissionQuery.create(userDetails.getRoleIds()));
 
-      Set<GrantedAuthority> authorities = new HashSet<>(permissions.size());
-      for (PermissionDTO permissionDTO : permissions) {
-        authorities.add(new PermissionGrantedAuthority(permissionDTO.name(), permissionDTO.entity()));
-      }
-
-      if (log.isDebugEnabled()) {
-        log.debug("用户'{}:{}'已加载权限, 共拥有'{}'权限: {}", userDetails.getAccount(), userId, authorities.size(), authorities);
-      }
-
-      userDetails.setAuthorities(authorities);
+    Set<GrantedAuthority> authorities = new HashSet<>(permissions.size());
+    for (PermissionDTO permissionDTO : permissions) {
+      authorities.add(new PermissionGrantedAuthority(permissionDTO.name(), permissionDTO.entity()));
     }
+
+    if (log.isDebugEnabled()) {
+      log.debug("用户'{}:{}'已加载权限, 共拥有'{}'权限", userDetails.getAccount(), userId, authorities.size());
+    }
+
+    userDetails.setAuthorities(authorities);
 
     return (T) userDetails;
   }

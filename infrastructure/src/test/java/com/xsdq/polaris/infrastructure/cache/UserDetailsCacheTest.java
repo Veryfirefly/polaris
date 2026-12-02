@@ -48,10 +48,6 @@ public class UserDetailsCacheTest {
     assertEquals(details.getRoleIds(), restored.getRoleIds());
     assertEquals(details.getCreateTime(), restored.getCreateTime());
     assertEquals(details.getUpdateTime(), restored.getUpdateTime());
-
-    Set<GrantedAuthority> expected = new HashSet<>(details.getAuthorities());
-    Set<GrantedAuthority> actual = new HashSet<>(restored.getAuthorities());
-    assertEquals(expected, actual);
   }
 
   @Test
@@ -67,13 +63,15 @@ public class UserDetailsCacheTest {
   }
 
   @Test
-  public void authoritiesAreReloadedAfterRoundTrip() {
+  public void authoritiesAreNeverCached() {
     PolarisUserDetails details = sample();
 
     Map<String, Serializable> fields = UserDetailsCache.toFieldValues(details, objectMapper);
     PolarisUserDetails restored = UserDetailsCache.fromFieldValues(fields, objectMapper);
 
-    assertFalse(restored.shouldLoadAuthorities());
+    // 权限不落会话: 每次请求重新解析, 保证角色权限变更零延迟生效.
+    assertFalse(fields.containsKey("authorities"));
+    assertNull(restored.getAuthorities());
   }
 
   @Test

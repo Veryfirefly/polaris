@@ -1,4 +1,4 @@
-package com.xsdq.polaris.common.http.useragent;
+package com.xsdq.polaris.infrastructure.http.useragent;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.util.StringUtils;

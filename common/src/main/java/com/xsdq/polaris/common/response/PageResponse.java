@@ -1,33 +1,23 @@
 package com.xsdq.polaris.common.response;
 
+import java.util.List;
+
+import com.xsdq.polaris.common.errors.BizCode;
+
 /**
- * TODO 暂时还没有涉及到page response的使用
+ * 分页响应: 分页元数据位于 {@link PageData} 中, 信封结构与其他接口保持一致.
  *
  * @author XiaoYu
  * @since 2026/8/11 15:27
  */
-public class PageResponse<T> extends Response<T> {
+public class PageResponse<T> extends Response<PageData<T>> {
 
-  private final int page;
-  private final int size;
-  private final int total;
-
-  public PageResponse(int page, int size, int total, int status, T data, String message) {
-    this.page = page;
-    this.size = size;
-    this.total = total;
-    super(status, data, message);
+  public PageResponse(List<T> records, int page, int size, long total) {
+    super(BizCode.SUCCESS.getValue(), BizCode.SUCCESS.getDescription(),
+        new PageData<>(records, page, size, total));
   }
 
-  public int getPage() {
-    return page;
-  }
-
-  public int getSize() {
-    return size;
-  }
-
-  public int getTotal() {
-    return total;
+  public static <T> PageResponse<T> of(List<T> records, int page, int size, long total) {
+    return new PageResponse<>(records, page, size, total);
   }
 }

@@ -1,4 +1,4 @@
-package com.xsdq.polaris.common.http.useragent;
+package com.xsdq.polaris.infrastructure.http.useragent;
 
 import java.util.List;
 import java.util.regex.Pattern;

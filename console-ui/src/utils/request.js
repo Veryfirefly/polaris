@@ -12,56 +12,81 @@ const request = axios.create({
   timeout: 6000 // 请求超时时间
 })
 
-// 异常拦截处理器
-const errorHandler = (error) => {
-  if (error.response) {
-    const data = error.response.data
-    // 从 localstorage 获取 token
-    const auth = storage.get(AUTHENTICATION)
-    // 未授权
-    if (error.response.status === 403) {
-      notification.error({
-        message: '禁止访问',
-        description: data.message || '您无权访问该资源'
-      })
-      return Promise.reject(new Error(data.message))
-    }
+const LOGIN_PATH = '/user/login'
 
-    // 未认证
-    if (error.response.status === 401) {
-      notification.error({
-        message: '未认证',
-        description: data.message || '您还未授权'
-      })
-      if (auth && Object.keys(auth).length > 0) {
-        store.dispatch('Logout').then(() => {
-          setTimeout(() => {
-            window.location.reload()
-          }, 1500)
-        })
-      }
-      return Promise.reject(new Error(data.message))
-    }
+const isLoginRequest = (config) => !!(config && config.url && config.url.indexOf('/auth/login') !== -1)
+
+// 清理本地登录态并跳转登录页
+const redirectToLogin = () => {
+  storage.remove(AUTHENTICATION)
+  store.commit('SET_AUTHENTICATION', {})
+  store.commit('SET_ROLES', [])
+  const redirect = window.location.pathname + window.location.search
+  if (window.location.pathname.indexOf(LOGIN_PATH) === -1) {
+    window.location.href = `${LOGIN_PATH}?redirect=${encodeURIComponent(redirect)}`
   }
-  // other error
-  return Promise.reject(error)
+}
+
+// HTTP 错误: 状态码表达传输语义, 信封 message 提供可读信息
+const errorHandler = (error) => {
+  const response = error.response
+  if (!response) {
+    notification.error({ message: '网络异常', description: '无法连接到服务器, 请稍后重试' })
+    return Promise.reject(new Error('网络异常, 请稍后重试'))
+  }
+
+  const body = response.data || {}
+  const message = body.message || '请求失败'
+  const status = response.status
+
+  // 未认证: 登录请求本身除外(由登录页展示错误), 其余情况清理登录态并跳转登录
+  if (status === 401) {
+    if (!isLoginRequest(error.config)) {
+      notification.error({ message: '未认证', description: message })
+      redirectToLogin()
+    }
+    return Promise.reject(new Error(message))
+  }
+
+  if (status === 403) {
+    notification.error({ message: '禁止访问', description: message })
+    return Promise.reject(new Error(message))
+  }
+
+  if (status === 404) {
+    notification.error({ message: '资源不存在', description: message })
+    return Promise.reject(new Error(message))
+  }
+
+  if (status >= 500) {
+    notification.error({ message: '服务异常', description: message })
+    return Promise.reject(new Error(message))
+  }
+
+  // 其余 4xx(如 400 业务/参数错误): 由调用方展示
+  return Promise.reject(new Error(message))
 }
 
 // request interceptor
 request.interceptors.request.use(config => {
   const auth = storage.get(AUTHENTICATION)
-  // 如果 token 存在
-  // 让每个请求携带自定义 token 请根据实际情况自行修改
-  if (auth && Object.keys(auth).length > 0) {
+  // token 存在时携带认证头
+  if (auth && auth.token) {
     config.headers['Authorization'] = `Bearer ${auth.token}`
-    config.headers['X-Tenant-Id'] = auth.tenantId
   }
   return config
 }, errorHandler)
 
-// response interceptor
+// response interceptor: 成功返回 data 载荷; 业务失败(code !== 0)转为 rejected
 request.interceptors.response.use((response) => {
-  return response.data
+  const body = response.data
+  if (body && typeof body.code === 'number') {
+    if (body.code === 0) {
+      return body.data
+    }
+    return Promise.reject(new Error(body.message || '操作失败'))
+  }
+  return body
 }, errorHandler)
 
 const installer = {

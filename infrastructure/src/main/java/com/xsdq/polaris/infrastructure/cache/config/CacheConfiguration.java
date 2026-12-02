@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.xsdq.polaris.infrastructure.cache.PermissionCache;
+import com.xsdq.polaris.infrastructure.cache.RoleCache;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import jakarta.annotation.Nonnull;
 import java.io.Serializable;
@@ -81,6 +82,11 @@ public class CacheConfiguration {
   @Bean
   public PermissionCache permissionCache(RedisTemplate<String, Serializable> redisTemplate) {
     return new PermissionCache(redisTemplate);
+  }
+
+  @Bean
+  public RoleCache roleCache(RedisTemplate<String, Serializable> redisTemplate) {
+    return new RoleCache(redisTemplate);
   }
 
   private ObjectMapper createCachingObjectMapper() {

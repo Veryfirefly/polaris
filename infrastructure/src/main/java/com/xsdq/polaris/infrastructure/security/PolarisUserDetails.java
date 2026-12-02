@@ -81,10 +81,6 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
     return UserStatus.of(status) == UserStatus.NORMAL;
   }
 
-  public boolean shouldLoadAuthorities() {
-    return authorities == null || authorities.isEmpty();
-  }
-
   @JsonIgnore
   public boolean canRenewal(Duration timeToRefresh) {
     Duration remaining = Duration.between(Instant.now(), Instant.ofEpochMilli(expireTimeMs));

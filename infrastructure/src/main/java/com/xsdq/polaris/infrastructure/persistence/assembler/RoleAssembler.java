@@ -2,7 +2,6 @@ package com.xsdq.polaris.infrastructure.persistence.assembler;
 
 import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.role.*;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.infrastructure.persistence.RolePO;
 
 import java.util.Set;
@@ -13,7 +12,6 @@ public class RoleAssembler {
     public static Role toDomain(RolePO rolePO, Set<Long> permissionIds, Set<Long> menuIds) {
         return Role.reconstitute(
                 RoleId.of(rolePO.getId()),
-                TenantId.of(rolePO.getTenantId()),
                 rolePO.getName(),
                 RoleEntity.of(rolePO.getEntity()),
                 rolePO.getDescription(),
@@ -31,7 +29,7 @@ public class RoleAssembler {
     public static RolePO toPO(Role role) {
         RolePO rolePO = new RolePO();
         rolePO.setId(role.getRoleId().value());
-        rolePO.setTenantId(role.getTenantId().value());
+        // todo 租户上下文接入后回填租户id(本版本不做多租户)
         rolePO.setName(role.getName());
         rolePO.setEntity(role.getEntity().entity());
         rolePO.setDescription(role.getDescription());

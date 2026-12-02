@@ -42,7 +42,7 @@ public class MenuAssembler {
 					ResourceName.of(menuPO.getName()),
 					menuPO.getComponent(),
 					menuPO.getRedirect(),
-					FrontendURI.create(menuPO.getRedirect()),
+					FrontendURI.create(menuPO.getPath()),
 					menuPO.getSort(),
 					menuPO.getIconPath(),
 					menuPO.getCacheable(),

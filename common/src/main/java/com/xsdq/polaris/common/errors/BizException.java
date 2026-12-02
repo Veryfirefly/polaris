@@ -10,8 +10,8 @@ public class BizException extends PolarisRuntimeException {
 	private final BizCode bizCode;
 
 	public BizException(BizCode bizCode) {
-		this.bizCode = bizCode;
 		super(bizCode.getDescription());
+		this.bizCode = bizCode;
 	}
 
 	public BizException(BizCode bizCode, String message) {

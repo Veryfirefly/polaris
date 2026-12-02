@@ -1,23 +1,28 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 
-import com.xsdq.polaris.infrastructure.utils.ApplicationUtils;
-import jakarta.servlet.ServletException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xsdq.polaris.common.response.Response;
+import com.xsdq.polaris.infrastructure.web.HttpResponseWriter;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 
-import java.io.IOException;
-
+/**
+ * 登出成功处理: 清理服务端会话并返回统一响应.
+ *
+ * @author XiaoYu
+ * @since 2025/12/23 17:22
+ */
 public class DefaultLogoutSuccessHandler implements LogoutSuccessHandler {
 
   private final TokenManager tokenManager;
   private final ObjectMapper objectMapper;
 
-  public DefaultLogoutSuccessHandler(
-      TokenManager tokenManager, ObjectMapper objectMapper) {
+  public DefaultLogoutSuccessHandler(TokenManager tokenManager, ObjectMapper objectMapper) {
     this.tokenManager = tokenManager;
     this.objectMapper = objectMapper;
   }
@@ -25,16 +30,11 @@ public class DefaultLogoutSuccessHandler implements LogoutSuccessHandler {
   @Override
   public void onLogoutSuccess(
       HttpServletRequest request, HttpServletResponse response, Authentication authentication)
-      throws IOException, ServletException {
-    if (authentication != null) {
-      PolarisUserDetails userDetails = (PolarisUserDetails) authentication.getPrincipal();
+      throws IOException {
+    if (authentication != null && authentication.getPrincipal() instanceof PolarisUserDetails userDetails) {
       tokenManager.removeUserDetails(userDetails);
-
-      ApplicationUtils.publishEvent(
-          new LoginHistoryEvent(
-              userDetails, LoginStatus.LOGGED_OUT, Utils.getClientIpByHeader(request)));
     }
 
-    Utils.writeBizResponse(response, Response.ok("退出成功"), objectMapper);
+    HttpResponseWriter.write(response, 200, Response.ok("退出成功"), objectMapper);
   }
 }

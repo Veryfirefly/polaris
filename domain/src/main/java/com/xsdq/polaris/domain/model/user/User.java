@@ -39,6 +39,7 @@ public class User extends BaseEntity {
       Set<RoleId> roleIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
+    super(createTime, updateTime);
     this.userId = userId;
     this.nickname = nickname;
     this.account = account;
@@ -49,7 +50,6 @@ public class User extends BaseEntity {
     this.avatar = avatar;
     this.status = status;
     this.roleIds = (roleIds == null) ? new HashSet<>() : new HashSet<>(roleIds);
-    super(createTime, updateTime);
   }
 
   public boolean hasRole(RoleId roleId) {

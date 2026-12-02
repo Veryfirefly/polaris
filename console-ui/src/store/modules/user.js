@@ -10,8 +10,7 @@ const user = {
     welcome: '',
     avatar: '',
     roles: [],
-    info: {},
-    tenantId: ''
+    info: {}
   },
 
   mutations: {
@@ -34,46 +33,41 @@ const user = {
   },
 
   actions: {
-    // 登录
+    // 登录: 载荷为 { access_token, expires_in, token_type }
     Login ({ commit }, userInfo) {
       return new Promise((resolve, reject) => {
-        login(userInfo).then(response => {
-          const { status, data, message } = response
-          if (status === 200 && data) {
-            const { token, timeToLiveMs, tenantId } = data
-
-            const authentication = { token, tenantId }
-            storage.set(AUTHENTICATION, authentication, timeToLiveMs)
-            commit('SET_AUTHENTICATION', authentication)
-
-            resolve()
-          } else {
-            reject(new Error(message))
+        login(userInfo).then(data => {
+          if (!data || !data.access_token) {
+            reject(new Error('登录响应缺少访问令牌'))
+            return
           }
+
+          const authentication = { token: data.access_token, expiresIn: data.expires_in }
+          storage.set(AUTHENTICATION, authentication, data.expires_in * 1000)
+          commit('SET_AUTHENTICATION', authentication)
+
+          resolve()
         }).catch(error => {
           reject(error)
         })
       })
     },
 
-    // 获取用户信息
+    // 获取用户信息(含权限码)
     GetInfo ({ commit }) {
       return new Promise((resolve, reject) => {
-        getInfo().then(response => {
-          const { status, data, message } = response
-
-          if (status === 200 && data && data.permissions) {
+        getInfo().then(data => {
+          if (data && Array.isArray(data.permissions)) {
             commit('SET_ROLES', data.permissions)
             commit('SET_INFO', data)
 
             commit('SET_NAME', { name: data.nickname, welcome: welcome() })
             commit('SET_AVATAR', data.avatar)
 
-            resolve(response)
+            resolve(data)
           } else {
-            reject(new Error(message))
+            reject(new Error('获取用户信息失败'))
           }
-          // reject(new Error('getInfo: roles must be a non-null array !'))
         }).catch(error => {
           reject(error)
         })
@@ -81,12 +75,10 @@ const user = {
     },
 
     // 登出
-    Logout ({ commit, state }) {
+    Logout ({ commit }) {
       return new Promise((resolve) => {
-        logout(state.token).then(() => {
-          resolve()
-        }).catch(() => {
-          resolve()
+        logout().catch(() => {
+          // 会话可能已失效, 忽略登出请求错误, 继续清理本地状态
         }).finally(() => {
           commit('SET_AUTHENTICATION', {})
           commit('SET_ROLES', [])
@@ -95,6 +87,7 @@ const user = {
           commit('SET_NAME', '')
           commit('SET_AVATAR', '')
           storage.remove(AUTHENTICATION)
+          resolve()
         })
       })
     }

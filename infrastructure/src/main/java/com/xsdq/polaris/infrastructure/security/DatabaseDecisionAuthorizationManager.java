@@ -1,9 +1,14 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.xsdq.polaris.account.impl.domain.Permission;
-import com.xsdq.polaris.account.impl.service.PermissionService;
+import java.util.List;
+import java.util.function.Supplier;
+
+import com.xsdq.polaris.application.dto.ApiPermissionDTO;
+import com.xsdq.polaris.application.service.AuthorizationAppService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
@@ -12,13 +17,19 @@ import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.CollectionUtils;
 
-import java.util.List;
-import java.util.function.Supplier;
-
 /**
+ * 基于数据库权限定义的动态授权管理器.
+ *
+ * <p>匹配规则: 请求命中某个受保护接口(路径+方法)后, 要求当前认证主体拥有该接口所需的权限码;
+ * 没有匹配到任何接口定义时默认拒绝(白名单路径由安全配置放行).
+ *
+ * <p>当前认证主体携带的权限由{@code JwtTokenManager}在每次请求时重新解析,
+ * 因此角色权限变更在下一个请求立即生效.
+ *
  * @author XiaoYu
  * @since 2026/1/9 11:15
  */
@@ -28,11 +39,11 @@ public class DatabaseDecisionAuthorizationManager
   private static final Logger log =
       LoggerFactory.getLogger(DatabaseDecisionAuthorizationManager.class);
 
-  private final PermissionService permissionService;
+  private final AuthorizationAppService authorizationAppService;
   private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
-  public DatabaseDecisionAuthorizationManager(PermissionService permissionService) {
-    this.permissionService = permissionService;
+  public DatabaseDecisionAuthorizationManager(AuthorizationAppService authorizationAppService) {
+    this.authorizationAppService = authorizationAppService;
   }
 
   @Nullable
@@ -48,29 +59,28 @@ public class DatabaseDecisionAuthorizationManager
       return new AuthorizationDecision(false);
     }
 
-    List<Permission> permissions = permissionService.listPermissions();
-    if (CollectionUtils.isEmpty(permissions)) {
-      log.warn("No permissions found.");
+    List<ApiPermissionDTO> apiPermissions = authorizationAppService.listApiPermissions();
+    if (CollectionUtils.isEmpty(apiPermissions)) {
+      log.warn("No api permission definitions found.");
       return new AuthorizationDecision(false);
     }
 
-    for (Permission permission : permissions) {
-      if (permission.disabled()) {
-        log.debug("The permission {} disabled.", permission);
+    for (ApiPermissionDTO apiPermission : apiPermissions) {
+      RequestMatcher requestMatcher = toRequestMatcher(apiPermission);
+      if (!requestMatcher.matches(context.getRequest())) {
         continue;
       }
 
-      RequestMatcher requestMatcher = permission.requestMatcher();
-      if (requestMatcher.matches(context.getRequest())) {
-        GrantedAuthority needAuthority = permission.authority();
-        for (GrantedAuthority authority : authentication.getAuthorities()) {
-          if (compareGrantedAuthority(needAuthority, authority)) {
-            return new AuthorizationDecision(true);
-          }
-        }
-
-        return new AuthorizationDecision(false);
+      boolean granted = hasAuthority(authentication, apiPermission.permissionCode());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "Request [{} {}] requires permission '{}', granted: {}",
+            apiPermission.method(),
+            apiPermission.path(),
+            apiPermission.permissionCode(),
+            granted);
       }
+      return new AuthorizationDecision(granted);
     }
 
     if (log.isDebugEnabled()) {
@@ -82,8 +92,17 @@ public class DatabaseDecisionAuthorizationManager
     return new AuthorizationDecision(false);
   }
 
-  boolean compareGrantedAuthority(GrantedAuthority needAuthority, GrantedAuthority thatAuthority) {
-    return needAuthority.getClass() == thatAuthority.getClass()
-        && needAuthority.getAuthority().equals(thatAuthority.getAuthority());
+  private static RequestMatcher toRequestMatcher(ApiPermissionDTO apiPermission) {
+    return PathPatternRequestMatcher.withDefaults()
+        .matcher(HttpMethod.valueOf(apiPermission.method()), apiPermission.path());
+  }
+
+  private static boolean hasAuthority(Authentication authentication, String permissionCode) {
+    for (GrantedAuthority authority : authentication.getAuthorities()) {
+      if (permissionCode.equals(authority.getAuthority())) {
+        return true;
+      }
+    }
+    return false;
   }
 }

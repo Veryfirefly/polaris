@@ -1,21 +1,23 @@
 package com.xsdq.polaris.infrastructure.security;
 
+import java.io.IOException;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xsdq.polaris.common.response.Response;
+import com.xsdq.polaris.infrastructure.web.HttpResponseWriter;
+
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.security.authentication.*;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 
-import java.io.IOException;
-
+/**
+ * 未认证请求的处理: HTTP 401 / 500, 响应信封中携带业务码.
+ *
+ * @author XiaoYu
+ * @since 2025/12/23 17:20
+ */
 public class DefaultAuthenticationEntryPoint implements AuthenticationEntryPoint {
-
-  private static final Logger log = LoggerFactory.getLogger(DefaultAuthenticationEntryPoint.class);
 
   private final ObjectMapper objectMapper;
 
@@ -27,28 +29,7 @@ public class DefaultAuthenticationEntryPoint implements AuthenticationEntryPoint
   public void commence(
       HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
       throws IOException, ServletException {
-    Response<String> bizResponse =
-        switch (exception) {
-          case BadCredentialsException bce -> Response.forbidden(bce);
-          case AccountExpiredException aee -> Response.forbidden(aee);
-          case DisabledException de -> Response.forbidden(de);
-          case TenantNotFoundException te -> Response.forbidden(te);
-          case InsufficientAuthenticationException iae -> Response.forbidden(iae);
-          case AuthenticationCredentialsNotFoundException acnfe -> Response.unauthorized(acnfe);
-          case InternalAuthenticationServiceException e -> {
-            // DaoAuthenticationProvider在retrieveUser时可能无法获取数据库连接.
-            log.warn(
-                "An internal authentication service malfunction may prevent the database connection "
-                    + "from being obtained when retrieving users.",
-                exception);
-            yield Response.unauthorized(e);
-          }
-          default -> {
-            log.warn("Uncaught authentication exception.", exception);
-            yield Response.unauthorized("发生了无法处理的异常, 请稍后再试");
-          }
-        };
-
-    Utils.writeBizResponse(response, bizResponse, objectMapper);
+    AuthenticationFailures.Failure failure = AuthenticationFailures.toFailure(exception);
+    HttpResponseWriter.write(response, failure.httpStatus(), failure.body(), objectMapper);
   }
 }

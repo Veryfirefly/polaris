@@ -26,12 +26,12 @@ public class Permission extends BaseEntity {
       PermissionStatus status,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
+    super(createTime, updateTime);
     this.id = id;
     this.name = name;
     this.entity = entity;
     this.description = description;
     this.status = status;
-    super(createTime, updateTime);
   }
 
   /**

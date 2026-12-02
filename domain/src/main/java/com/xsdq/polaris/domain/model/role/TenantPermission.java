@@ -24,10 +24,10 @@ public class TenantPermission extends BaseEntity {
 					 PermissionStatus status,
 					 LocalDateTime createTime,
 					 LocalDateTime updateTime) {
+		super(createTime, updateTime);
 		this.tenantId = tenantId;
 		this.permissionId = permissionId;
 		this.status = status;
-		super(createTime, updateTime);
 	}
 
 	public void disable() {

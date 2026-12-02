@@ -14,7 +14,6 @@
         <result column="phone" property="phone" jdbcType="VARCHAR" />
         <result column="address" property="address" jdbcType="VARCHAR" />
         <result column="avatar_path" property="avatarPath" jdbcType="VARCHAR" />
-        <result column="tenant_id" property="tenantId" jdbcType="BIGINT" />
         <result column="create_by" property="createBy" jdbcType="BIGINT" />
         <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
         <result column="update_by" property="updateBy" jdbcType="BIGINT" />
@@ -22,7 +21,7 @@
     </resultMap>
 
     <sql id="UserPOFullColumns">
-        u.id, u.account, u.password, u.nickname, u.status, u.email, u.phone, u.address, u.avatar_path, u.tenant_id,
+        u.id, u.account, u.password, u.nickname, u.status, u.email, u.phone, u.address, u.avatar_path,
         u.create_by, u.create_time, u.update_by, u.update_time
     </sql>
 

@@ -19,10 +19,10 @@ public class TenantMenu extends BaseEntity {
                TenantMenuStatus status,
                LocalDateTime createTime,
                LocalDateTime updateTime) {
+        super(createTime, updateTime);
         this.tenantId = tenantId;
         this.resourceId = resourceId;
         this.status = status;
-        super(createTime, updateTime);
     }
 
     public void disable() {

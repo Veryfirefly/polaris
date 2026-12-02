@@ -34,6 +34,7 @@ public class Tenant extends BaseEntity {
       TenantStatus status,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
+    super(createTime, updateTime);
     this.id = id;
     this.name = name;
     this.description = description;
@@ -41,7 +42,6 @@ public class Tenant extends BaseEntity {
     this.contact = contact;
     this.logo = logo;
     this.status = status;
-    super(createTime, updateTime);
   }
 
   public boolean isNormal() {

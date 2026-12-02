@@ -119,15 +119,11 @@ export default {
     return {
       customActiveKey: 'tab1',
       loginBtn: false,
-      // login type: 0 email, 1 username, 2 telephone
-      loginType: 0,
       isLoginError: false,
       form: this.$form.createForm(this),
       state: {
         time: 60,
         loginBtn: false,
-        // login type: 0 email, 1 username, 2 telephone
-        loginType: 0,
         smsSendBtn: false
       },
       errorMessage: ''
@@ -168,11 +164,8 @@ export default {
 
       validateFields(validateFieldsKey, { force: true }, (err, values) => {
         if (!err) {
-          const loginParams = { ...values }
-          delete loginParams.account
-          loginParams[!state.loginType ? 'email' : 'account'] = values.account
-          // loginParams.password = md5(values.password)
-          loginParams.password = values.password
+          // 后端登录接口约定: { account, password }
+          const loginParams = { account: values.account, password: values.password }
           Login(loginParams)
             .then((res) => this.loginSuccess(res))
             .catch(err => this.requestFailed(err))
@@ -231,9 +224,8 @@ export default {
       this.isLoginError = false
     },
     requestFailed (err) {
-      debugger
       this.isLoginError = true
-      this.errorMessage = err.message
+      this.errorMessage = (err && err.message) || '登录失败, 请稍后重试'
     },
     resetAlert () {
       this.isLoginError = false

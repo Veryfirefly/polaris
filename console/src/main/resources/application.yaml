@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: polaris
+  data:
+    redis:
+      client-name: ${spring.application.name}-redis-client
+      client-type: lettuce
+      host: localhost
+      port: 6379
+      password: 123456
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: xiaoyu
+    url: jdbc:mysql://127.0.0.1:3307/polaris?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true
+
+polaris:
+  security:
+    token:
+      signing-key: 683d57561ce3aa0872c8ebdd700aab2c4a75fd080db36d58288fea1eda95276288340ddcf0baff497fefe6f93fbb26eb7895ef929dfa1dbb11a1273ee6f82fb5
+      time-to-live: P7D
+      time-to-refresh: PT1H
+    logout-url: /api/auth/logout
+    permit-urls:
+      - /api/auth/login
+      - /api/auth/logout
+
+mybatis-plus:
+  global-config:
+    db-config:
+      id-type: auto
+  configuration:
+    map-underscore-to-camel-case: on
+  mapper-locations: classpath:/mapper/**.xml
+
+logging:
+  level:
+    com.xsdq.polaris: info
+    org.springframework.security: info

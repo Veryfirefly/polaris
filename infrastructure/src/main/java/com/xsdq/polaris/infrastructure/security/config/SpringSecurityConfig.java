@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xsdq.polaris.application.service.AuthAppService;
+import com.xsdq.polaris.application.service.AuthorizationAppService;
 import com.xsdq.polaris.infrastructure.security.DatabaseDecisionAuthorizationManager;
 import com.xsdq.polaris.infrastructure.security.DefaultAccessDeniedHandler;
 import com.xsdq.polaris.infrastructure.security.DefaultAuthenticationEntryPoint;
@@ -77,13 +78,8 @@ public class SpringSecurityConfig {
 
   @Bean
   public AuthorizationManager<RequestAuthorizationContext> dynamicDecisionAuthorizationManager(
-      MenuService menuService) {
-    return new DatabaseDecisionAuthorizationManager(menuService);
-  }
-
-  @Bean
-  public TenantFilter tenantFilter() {
-    return new TenantFilter();
+      AuthorizationAppService authorizationAppService) {
+    return new DatabaseDecisionAuthorizationManager(authorizationAppService);
   }
 
   @Bean
@@ -119,7 +115,6 @@ public class SpringSecurityConfig {
                     .logoutSuccessHandler(logoutSuccessHandler)
                     .clearAuthentication(false))
         .addFilterBefore(authenticationFilter, LogoutFilter.class)
-        .addFilterBefore(tenantFilter(), LogoutFilter.class)
         .build();
   }
 

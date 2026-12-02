@@ -13,6 +13,7 @@ import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.infrastructure.cache.PermissionCache;
 import com.xsdq.polaris.infrastructure.repository.PermissionRepositoryImpl;
 
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Repository;
  * @since 2026/11/5 17:27
  */
 @Repository
+@Primary
 public class CachingPermissionRepository implements PermissionRepository {
 
 	private final PermissionRepositoryImpl delegate;

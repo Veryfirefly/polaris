@@ -1,6 +1,8 @@
 /**
  * 动态路由生成
  *
+ * <p>契约: GET /api/auth/menus 返回扁平菜单列表(按 parentId 关联), 由前端组装成路由树.
+ *
  * @since 1.0
  */
 // eslint-disable-next-line
@@ -56,8 +58,6 @@ const constantRouterComponents = {
   'CustomSettings': () => import('@/views/account/settings/Custom'),
   'BindingSettings': () => import('@/views/account/settings/Binding'),
   'NotificationSettings': () => import('@/views/account/settings/Notification')
-
-  // 'TestWork': () => import(/* webpackChunkName: "TestWork" */ '@/views/dashboard/TestWork')
 }
 
 // 前端未找到页面路由（固定不用改）
@@ -71,39 +71,28 @@ const rootRouter = {
   component: BasicLayout,
   meta: { title: 'menu.home' },
   redirect: '',
-  children: [
-  ]
+  children: []
 }
 
 /**
  * 动态生成菜单
- * @param token
+ *
  * @returns {Promise<Router>}
  */
 export const generatorDynamicRouter = () => {
   return new Promise((resolve, reject) => {
-    loginService.getCurrentUserNav().then(response => {
-      const { status, data, message } = response
-
-      if (status === 200 && data) {
-        const [ ...dbRouters ] = data
-        const routers = generator(dbRouters)
-        const dynamicRouterMap = []
-
-        if (rootRouter.children.length > 0) {
-          rootRouter.children = []
-        }
-
-        rootRouter.children.push(...routers)
-        rootRouter.redirect = (routers && routers[0]) && routers[0].redirect
-
-        dynamicRouterMap.push(rootRouter)
-        dynamicRouterMap.push(notFoundRouter)
-
-        resolve(dynamicRouterMap)
-      } else {
-        reject(new Error(message))
+    loginService.getCurrentUserNav().then(menus => {
+      if (!Array.isArray(menus)) {
+        reject(new Error('菜单数据格式不正确'))
+        return
       }
+
+      const routers = generator(buildMenuTree(menus))
+
+      rootRouter.children = routers
+      rootRouter.redirect = (routers && routers[0]) ? (routers[0].redirect || routers[0].path) : ''
+
+      resolve([rootRouter, notFoundRouter])
     }).catch(err => {
       reject(err)
     })
@@ -111,49 +100,72 @@ export const generatorDynamicRouter = () => {
 }
 
 /**
+ * 将后端返回的扁平菜单列表按 parentId 组装为树, 并按 sort 排序
+ *
+ * @param menus 扁平菜单列表
+ * @returns {Array}
+ */
+export const buildMenuTree = (menus) => {
+  const nodes = menus.map(item => ({ ...item, children: [] }))
+  const nodeMap = new Map(nodes.map(node => [node.id, node]))
+  const roots = []
+
+  nodes.forEach(node => {
+    const parent = node.parentId ? nodeMap.get(node.parentId) : null
+    if (parent) {
+      parent.children.push(node)
+    } else {
+      roots.push(node)
+    }
+  })
+
+  const sortTree = (list) => {
+    list.sort((a, b) => (a.sort || 0) - (b.sort || 0))
+    list.forEach(item => sortTree(item.children))
+  }
+  sortTree(roots)
+
+  return roots
+}
+
+/**
  * 格式化树形结构数据 生成 vue-router 层级路由表
  *
- * @param routerMap
- * @param parent
- * @returns {*}
+ * @param routerMap 菜单树
+ * @returns {Array}
  */
-export const generator = (routerMap, parent) => {
+export const generator = (routerMap) => {
   return routerMap.map(item => {
-    const { title, hidden, hiddenHeaderContent, keepAlive, target, icon } = item.metadata || {}
     const currentRouter = {
-      path: item.path || `${parent && parent.path || ''}/${item.name}`,
+      path: item.path,
       name: item.name,
-      // component: ((item.component === null || item.component === '') && RouteView) || (constantRouterComponents[item.component]) || (() => import(`@/views/${item.component}`)),
-      hidden: hidden,
-      hiddenChildrenInMenu: item.hiddenChildrenInMenu, // 这个要处理一下
-      // meta: 页面标题, 菜单图标, 页面权限(供指令权限用，可去掉)
+      hidden: !!item.hidden,
+      hiddenChildrenInMenu: !!item.hiddenChildrenInMenu,
       meta: {
-        title: title,
-        icon: icon || undefined,
-        hiddenHeaderContent: hiddenHeaderContent,
-        target: target,
-        keepAlive: keepAlive,
-        permission: item.metadata.permission
+        title: item.title,
+        icon: item.icon || undefined,
+        keepAlive: !!item.cacheable,
+        hiddenHeaderContent: !!item.hiddenHeader,
+        target: item.target || undefined
       }
     }
 
     if (item.component === null || item.component === '') {
       currentRouter.component = RouteView
     } else {
-      currentRouter.component = (constantRouterComponents[item.component]) || (() => import(`@/views/${item.component}`))
+      currentRouter.component = constantRouterComponents[item.component] || (() => import(`@/views/${item.component}`))
     }
 
-    // 为了防止出现后端返回结果不规范，处理有可能出现拼接出两个 反斜杠
-    if (!currentRouter.path.startsWith('http')) {
-      currentRouter.path = currentRouter.path.replace('//', '/')
-    }
     // 重定向
-    item.redirect && (currentRouter.redirect = item.redirect)
+    if (item.redirect) {
+      currentRouter.redirect = item.redirect
+    }
+
     // 是否有子菜单，并递归处理
     if (item.children && item.children.length > 0) {
-      // Recursion
-      currentRouter.children = generator(item.children, currentRouter)
+      currentRouter.children = generator(item.children)
     }
+
     return currentRouter
   })
 }

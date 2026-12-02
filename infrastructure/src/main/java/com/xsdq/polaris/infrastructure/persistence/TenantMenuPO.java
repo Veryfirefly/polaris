@@ -15,9 +15,10 @@ import lombok.Data;
 @TableName("tenant_menu_relations")
 public class TenantMenuPO {
 
+	// 复合主键(tenant_id, menu_id): MyBatis-Plus 不支持多 @TableId,
+	// 组合条件查询统一走 TenantMenuMapper 的 XML 语句.
 	@TableId
 	private Long tenantId;
-	@TableId
 	private Long menuId;
 	private Short status;
 	private Long createBy;

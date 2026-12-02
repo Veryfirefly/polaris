@@ -29,8 +29,8 @@ router.beforeEach((to, from, next) => {
         // request login userInfo
         store
           .dispatch('GetInfo')
-          .then(res => {
-            // generate dynamic router
+          .then(() => {
+            // 后端菜单驱动: 拉取当前用户可见菜单并生成动态路由
             store.dispatch('GenerateRoutes').then(() => {
               // 根据roles权限生成可访问的路由表
               // 动态添加可访问路由表

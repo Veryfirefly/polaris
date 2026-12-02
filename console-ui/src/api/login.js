@@ -3,26 +3,18 @@ import request from '@/utils/request'
 const userApi = {
   Login: '/api/auth/login',
   Logout: '/api/auth/logout',
-  ForgePassword: '/auth/forge-password',
-  Register: '/auth/register',
-  twoStepCode: '/auth/2step-code',
-  SendSms: '/account/sms',
-  SendSmsErr: '/account/sms_err',
-  // get my info
-  UserInfo: '/api/user/info',
-  UserMenu: 'api/user/menus'
+  // 当前用户信息(含权限码集合)
+  UserInfo: '/api/user',
+  // 当前用户可见的前端菜单
+  UserMenu: '/api/auth/menus',
+  // 短信验证码(手机号登录暂未实现)
+  SendSms: '/account/sms'
 }
 
 /**
- * login func
- * parameter: {
- *     username: '',
- *     password: '',
- *     remember_me: true,
- *     captcha: '12345'
- * }
- * @param parameter
- * @returns {*}
+ * 登录
+ * @param parameter { account, password }
+ * @returns {*} 载荷: { access_token, expires_in, token_type }
  */
 export function login (parameter) {
   return request({
@@ -40,6 +32,9 @@ export function getSmsCaptcha (parameter) {
   })
 }
 
+/**
+ * 获取当前登录用户信息(含权限码), 页面加载时调用
+ */
 export function getInfo () {
   return request({
     url: userApi.UserInfo,
@@ -50,6 +45,9 @@ export function getInfo () {
   })
 }
 
+/**
+ * 获取当前用户可见的前端菜单, 页面刷新/路由初始化时调用
+ */
 export function getCurrentUserNav () {
   return request({
     url: userApi.UserMenu,
@@ -64,17 +62,5 @@ export function logout () {
     headers: {
       'Content-Type': 'application/json;charset=UTF-8'
     }
-  })
-}
-
-/**
- * get user 2step code open?
- * @param parameter {*}
- */
-export function get2step (parameter) {
-  return request({
-    url: userApi.twoStepCode,
-    method: 'post',
-    data: parameter
   })
 }

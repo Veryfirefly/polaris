@@ -3,13 +3,12 @@ const getters = {
   lang: state => state.app.lang,
   theme: state => state.app.theme,
   color: state => state.app.color,
-  token: state => state.user.token,
+  token: state => state.user.authentication.token,
   avatar: state => state.user.avatar,
   nickname: state => state.user.name,
   welcome: state => state.user.welcome,
   roles: state => state.user.roles,
   userInfo: state => state.user.info,
-  tenantId: state => state.user.tenantId,
   addRouters: state => state.permission.addRouters,
   multiTab: state => state.app.multiTab
 }

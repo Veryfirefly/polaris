@@ -124,6 +124,9 @@ public class UserDetailsCache {
   static Map<String, Serializable> toFieldValues(
       PolarisUserDetails userDetails, ObjectMapper objectMapper) {
     Map<String, Object> properties = objectMapper.convertValue(userDetails, Map.class);
+    // 权限不落会话: 每次请求都重新解析, 保证角色权限变更零延迟生效.
+    properties.remove("authorities");
+
     Map<String, Serializable> fields = new HashMap<>(properties.size());
     properties.forEach((name, value) -> fields.put(name, (Serializable) value));
     return fields;

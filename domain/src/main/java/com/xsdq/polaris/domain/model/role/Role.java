@@ -34,6 +34,7 @@ public class Role extends BaseEntity {
       Set<ResourceId> resourceIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
+    super(createTime, updateTime);
     this.roleId = roleId;
     this.name = name;
     this.entity = entity;
@@ -41,7 +42,6 @@ public class Role extends BaseEntity {
     this.status = status;
     this.permissionIds = Util.copyHashSetIfPresent(permissionIds);
     this.resourceIds = (resourceIds == null) ? new HashSet<>() : new HashSet<>(resourceIds);
-    super(createTime, updateTime);
   }
 
   public boolean hasPermission(PermissionId permissionId) {
