@@ -6,13 +6,13 @@ import com.xsdq.polaris.infrastructure.security.PolarisUserDetails;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
+ * 当前登录用户接口.
+ *
+ * <p>系统管理(用户/角色/权限)接口见 {@code com.xsdq.polaris.console.controller.system}.
  *
  * @author XiaoYu
  * @since 2026/10/23 10:08
@@ -31,25 +31,5 @@ public class UserController {
 	public Response<CurrentUserResponse> me(Authentication authentication) {
 		PolarisUserDetails userDetails = (PolarisUserDetails) authentication.getPrincipal();
 		return Response.ok(CurrentUserResponse.of(userDetails));
-	}
-
-	@GetMapping("/{userId}")
-	public void userInfo(@PathVariable Long userId) {
-		// todo 指定查询某个用户信息
-	}
-
-	@PutMapping("/{userId}")
-	public void updateUserInfo(@PathVariable Long userId) {
-		// todo 指定修改某个用户信息
-	}
-
-	@GetMapping("/list")
-	public void users() {
-		// todo 获取用户列表
-	}
-
-	@PostMapping
-	public void createUser() {
-
 	}
 }

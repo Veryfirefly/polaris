@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.xsdq.polaris.common.response.PageData;
 import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
@@ -50,6 +51,16 @@ public class CachingRoleRepository implements RoleRepository {
 	}
 
 	@Override
+	public PageData<Role> findPage(String keyword, int page, int size) {
+		return delegate.findPage(keyword, page, size);
+	}
+
+	@Override
+	public List<Role> findAll() {
+		return delegate.findAll();
+	}
+
+	@Override
 	public List<Role> findAll(TenantId tenantId) {
 		return delegate.findAll(tenantId);
 	}
@@ -78,9 +89,10 @@ public class CachingRoleRepository implements RoleRepository {
 	}
 
 	@Override
-	public void save(Role role) {
-		delegate.save(role);
-		roleCache.evict(role.getRoleId().value());
+	public RoleId save(Role role) {
+		RoleId roleId = delegate.save(role);
+		roleCache.evict(roleId.value());
+		return roleId;
 	}
 
 	@Override

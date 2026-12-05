@@ -183,6 +183,7 @@ public class User extends BaseEntity {
       Password password,
       Email email,
       Set<RoleId> assignRoleIds,
+      UserStatus status,
       LocalDateTime createTime) {
     return new User(
         userId,
@@ -193,7 +194,7 @@ public class User extends BaseEntity {
         null,
         null,
         null,
-        UserStatus.INACTIVE,
+        status,
         assignRoleIds,
         createTime,
         createTime);

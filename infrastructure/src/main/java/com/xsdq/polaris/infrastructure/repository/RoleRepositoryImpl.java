@@ -8,6 +8,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xsdq.polaris.common.errors.BizCode;
+import com.xsdq.polaris.common.errors.BizException;
+import com.xsdq.polaris.common.response.PageData;
 import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.model.role.Role;
@@ -17,10 +22,13 @@ import com.xsdq.polaris.domain.repository.RoleRepository;
 import com.xsdq.polaris.infrastructure.mapper.RoleMapper;
 import com.xsdq.polaris.infrastructure.mapper.RoleMenuRelationMapper;
 import com.xsdq.polaris.infrastructure.mapper.RolePermissionRelationMapper;
+import com.xsdq.polaris.infrastructure.mapper.UserRoleRelationMapper;
 import com.xsdq.polaris.infrastructure.persistence.RolePO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.RoleAssembler;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
 
 @Repository
 public class RoleRepositoryImpl implements RoleRepository {
@@ -28,13 +36,16 @@ public class RoleRepositoryImpl implements RoleRepository {
     private final RoleMapper roleMapper;
     private final RolePermissionRelationMapper rolePermissionRelationMapper;
     private final RoleMenuRelationMapper roleMenuRelationMapper;
+    private final UserRoleRelationMapper userRoleRelationMapper;
 
     public RoleRepositoryImpl(RoleMapper roleMapper,
                               RolePermissionRelationMapper rolePermissionRelationMapper,
-                              RoleMenuRelationMapper roleMenuRelationMapper) {
+                              RoleMenuRelationMapper roleMenuRelationMapper,
+                              UserRoleRelationMapper userRoleRelationMapper) {
         this.roleMapper = roleMapper;
 		this.rolePermissionRelationMapper = rolePermissionRelationMapper;
 		this.roleMenuRelationMapper = roleMenuRelationMapper;
+		this.userRoleRelationMapper = userRoleRelationMapper;
 	}
 
     @Override
@@ -47,6 +58,26 @@ public class RoleRepositoryImpl implements RoleRepository {
         Set<Long> menuIds = roleMenuRelationMapper.selectMenuIdsByRoleId(id.value());
 
         return Optional.of(RoleAssembler.toDomain(rolePO, permissionIds, menuIds));
+    }
+
+    @Override
+    public PageData<Role> findPage(String keyword, int page, int size) {
+        LambdaQueryWrapper<RolePO> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(keyword)) {
+            wrapper.and(condition -> condition.like(RolePO::getName, keyword)
+                .or()
+                .like(RolePO::getEntity, keyword));
+        }
+        wrapper.orderByAsc(RolePO::getId);
+
+        Page<RolePO> result = roleMapper.selectPage(new Page<>(page, size), wrapper);
+        List<Role> roles = assembleCompleteRole(result.getRecords());
+        return new PageData<>(roles, page, size, result.getTotal());
+    }
+
+    @Override
+    public List<Role> findAll() {
+        return assembleCompleteRole(roleMapper.selectList(null));
     }
 
     @Override
@@ -65,21 +96,30 @@ public class RoleRepositoryImpl implements RoleRepository {
     }
 
     @Override
-    public void save(Role role) {
+    public RoleId save(Role role) {
         RolePO rolePO = RoleAssembler.toPO(role);
-        roleMapper.insertOrUpdate(rolePO);
+        try {
+            roleMapper.insertOrUpdate(rolePO);
+        } catch (DuplicateKeyException exception) {
+            // 角色标识唯一性由数据库唯一索引保证, 并发场景下以约束为准.
+            throw new BizException(BizCode.ROLE_ENTITY_EXISTS, "角色标识已存在");
+        }
 
         // 使用数据库自增id时, 新建Role对象只有当执行数据库成功(insert/update)时才会分配id,
         // 所以此处建议使用po对象的主键id.
         applyRolePermissionRelations(rolePO.getId(), role.getPermissionIds());
         applyRoleMenuRelations(rolePO.getId(), role.getMenuIds());
+        return RoleId.of(rolePO.getId());
     }
 
     @Override
     public void remove(Role role) {
-        doRemovePermissionRelations(role.getRoleId().value());
-        doRemoveMenuRelations(role.getRoleId().value());
-        roleMapper.deleteById(role.getRoleId().value());
+        long roleId = role.getRoleId().value();
+        doRemovePermissionRelations(roleId);
+        doRemoveMenuRelations(roleId);
+        // 清理用户-角色关联, 避免删除角色后留下孤儿关系.
+        userRoleRelationMapper.deleteByRoleId(roleId);
+        roleMapper.deleteById(roleId);
     }
 
     private void doRemovePermissionRelations(long roleId) {

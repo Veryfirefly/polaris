@@ -9,6 +9,7 @@ import com.xsdq.polaris.application.dto.RoleDTO;
 import com.xsdq.polaris.application.query.RetrievePermissionQuery;
 import com.xsdq.polaris.domain.model.role.Permission;
 import com.xsdq.polaris.domain.model.role.RoleId;
+import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.domain.service.RolePermissionDomainService;
 
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PermissionAppService {
 
 	private final RolePermissionDomainService rolePermissionDomainService;
+	private final PermissionRepository permissionRepository;
 
-	public PermissionAppService(RolePermissionDomainService rolePermissionDomainService) {
+	public PermissionAppService(RolePermissionDomainService rolePermissionDomainService,
+								PermissionRepository permissionRepository) {
 		this.rolePermissionDomainService = rolePermissionDomainService;
+		this.permissionRepository = permissionRepository;
 	}
 
 	/**
@@ -59,6 +63,19 @@ public class PermissionAppService {
 				.stream()
 				.flatMap(role -> role.permissions().stream())
 				.collect(Collectors.toSet());
+	}
+
+	/**
+	 * 查询全部权限定义(含禁用), 供系统管理端做角色权限分配.
+	 *
+	 * @return 权限DTO集合.
+	 */
+	@Transactional(readOnly = true)
+	public List<PermissionDTO> listAllPermissions() {
+		return permissionRepository.findAll()
+				.stream()
+				.map(PermissionDTO::from)
+				.toList();
 	}
 
 	private static Set<PermissionDTO> toPermissionDTOs(List<Permission> permissions) {

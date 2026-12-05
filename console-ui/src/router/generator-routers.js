@@ -57,7 +57,12 @@ const constantRouterComponents = {
   'SecuritySettings': () => import('@/views/account/settings/Security'),
   'CustomSettings': () => import('@/views/account/settings/Custom'),
   'BindingSettings': () => import('@/views/account/settings/Binding'),
-  'NotificationSettings': () => import('@/views/account/settings/Notification')
+  'NotificationSettings': () => import('@/views/account/settings/Notification'),
+
+  // system management
+  'system/user/index': () => import('@/views/system/user/index'),
+  'system/role/index': () => import('@/views/system/role/index'),
+  'system/permission/index': () => import('@/views/system/permission/index')
 }
 
 // 前端未找到页面路由（固定不用改）

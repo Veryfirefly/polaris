@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 原始密码合法性验证策略
+ * 原始密码合法性验证策略: 校验长度与字符组合.
  *
  * @author XiaoYu
  * @since 2026/8/12 15:37

@@ -25,7 +25,7 @@ public final class UserAssembler {
 				userPO.getNickname(),
 				Account.of(userPO.getAccount()),
 				Password.of(userPO.getPassword()),
-				Email.of(userPO.getEmail()),
+				userPO.getEmail() == null ? null : Email.of(userPO.getEmail()),
 				userPO.getPhone(),
 				userPO.getAddress(),
 				userPO.getAvatarPath(),
@@ -37,11 +37,14 @@ public final class UserAssembler {
 
 	public static UserPO toPO(User user) {
 		UserPO userPO = new UserPO();
-		userPO.setId(user.getUserId().value());
+		// 新建用户时 id 为占位值(0), 由数据库自增生成, 不能写入主键.
+		if (user.getUserId().value() > 0) {
+			userPO.setId(user.getUserId().value());
+		}
 		userPO.setNickname(user.getNickname());
 		userPO.setAccount(user.getAccount().value());
 		userPO.setPassword(user.getPassword().encodedValue());
-		userPO.setEmail(user.getEmail().address());
+		userPO.setEmail(user.getEmail() == null ? null : user.getEmail().address());
 		userPO.setPhone(user.getContact());
 		userPO.setAddress(user.getAddress());
 		userPO.setAvatarPath(user.getAvatar());

@@ -1,6 +1,7 @@
 package com.xsdq.polaris.domain.repository;
 
 import com.xsdq.polaris.common.annotation.LaterSupported;
+import com.xsdq.polaris.common.response.PageData;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.user.Account;
 import com.xsdq.polaris.domain.model.user.Email;
@@ -22,10 +23,40 @@ public interface UserRepository {
 
   Optional<User> findByEmail(Email email);
 
+  /**
+   * 分页查询用户(本版本不区分租户).
+   *
+   * @param keyword 账号/昵称关键字, 可为空
+   * @param status 用户状态, 可为空表示全部
+   * @param page 页码(从1开始)
+   * @param size 每页数量
+   * @return 分页结果
+   */
+  PageData<User> findPage(String keyword, Short status, int page, int size);
+
+  /**
+   * 查询全部用户(本版本不区分租户).
+   *
+   * @return 用户集合
+   */
+  List<User> findAll();
+
+  /**
+   * 按租户查询用户, 租户隔离尚未接入.
+   *
+   * @param tenantId 租户id
+   * @return 用户集合
+   */
   @LaterSupported
   List<User> findAll(TenantId tenantId);
 
-  void save(User user);
+  /**
+   * 保存用户; 新建用户时由持久化层生成主键.
+   *
+   * @param user 用户
+   * @return 用户id
+   */
+  UserId save(User user);
 
   void remove(User user);
 }

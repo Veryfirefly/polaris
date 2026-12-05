@@ -1,9 +1,15 @@
 package com.xsdq.polaris.infrastructure.config;
 
+import com.xsdq.polaris.application.security.PasswordEncryptor;
+import com.xsdq.polaris.application.security.UserSessionRevoker;
 import com.xsdq.polaris.application.service.AuthAppService;
 import com.xsdq.polaris.application.service.AuthorizationAppService;
 import com.xsdq.polaris.application.service.MenuAppService;
 import com.xsdq.polaris.application.service.PermissionAppService;
+import com.xsdq.polaris.application.service.RoleAppService;
+import com.xsdq.polaris.application.service.UserAppService;
+import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
+import com.xsdq.polaris.infrastructure.security.UserDetailsSessionRevoker;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.domain.repository.ResourceRepository;
 import com.xsdq.polaris.domain.repository.RoleRepository;
@@ -36,8 +42,28 @@ public class ApplicationServiceConfiguration {
 
 	@Bean
 	public PermissionAppService permissionAppService(
-			RolePermissionDomainService rolePermissionDomainService) {
-		return new PermissionAppService(rolePermissionDomainService);
+			RolePermissionDomainService rolePermissionDomainService,
+			PermissionRepository permissionRepository) {
+		return new PermissionAppService(rolePermissionDomainService, permissionRepository);
+	}
+
+	@Bean
+	public UserSessionRevoker userSessionRevoker(UserDetailsCache userDetailsCache) {
+		return new UserDetailsSessionRevoker(userDetailsCache);
+	}
+
+	@Bean
+	public UserAppService userAppService(
+			UserRepository userRepository,
+			RoleRepository roleRepository,
+			PasswordEncryptor passwordEncryptor,
+			UserSessionRevoker userSessionRevoker) {
+		return new UserAppService(userRepository, roleRepository, passwordEncryptor, userSessionRevoker);
+	}
+
+	@Bean
+	public RoleAppService roleAppService(RoleRepository roleRepository) {
+		return new RoleAppService(roleRepository);
 	}
 
 	@Bean

@@ -1,11 +1,15 @@
 package com.xsdq.polaris.infrastructure.repository;
 
-
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xsdq.polaris.common.errors.BizCode;
+import com.xsdq.polaris.common.errors.BizException;
+import com.xsdq.polaris.common.response.PageData;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.model.user.Account;
@@ -18,7 +22,9 @@ import com.xsdq.polaris.infrastructure.mapper.UserRoleRelationMapper;
 import com.xsdq.polaris.infrastructure.persistence.UserPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.UserAssembler;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
 
 /**
  * @author XiaoYu
@@ -69,16 +75,55 @@ public class UserRepositoryImpl implements UserRepository {
   }
 
   @Override
+  public PageData<User> findPage(String keyword, Short status, int page, int size) {
+    LambdaQueryWrapper<UserPO> wrapper = new LambdaQueryWrapper<>();
+    if (StringUtils.hasText(keyword)) {
+      wrapper.and(condition -> condition.like(UserPO::getAccount, keyword)
+          .or()
+          .like(UserPO::getNickname, keyword));
+    }
+    if (status != null) {
+      wrapper.eq(UserPO::getStatus, status);
+    }
+    wrapper.orderByAsc(UserPO::getId);
+
+    Page<UserPO> result = userMapper.selectPage(new Page<>(page, size), wrapper);
+    List<User> users = result.getRecords()
+        .stream()
+        .map(userPO -> UserAssembler.toDomain(
+            userPO,
+            userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId())))
+        .toList();
+
+    return new PageData<>(users, page, size, result.getTotal());
+  }
+
+  @Override
+  public List<User> findAll() {
+    return userMapper.selectList(null)
+        .stream()
+        .map(userPO -> UserAssembler.toDomain(
+            userPO,
+            userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId())))
+        .toList();
+  }
+
+  @Override
   public List<User> findAll(TenantId tenantId) {
     throw new UnsupportedOperationException("Not supported yet.");
   }
 
   @Override
-  public void save(User user) {
+  public UserId save(User user) {
     UserPO userPO = UserAssembler.toPO(user);
-    userMapper.insertOrUpdate(userPO);
+    try {
+      userMapper.insertOrUpdate(userPO);
+    } catch (DuplicateKeyException exception) {
+      // 账号唯一性由数据库唯一索引保证, 并发场景下以约束为准.
+      throw new BizException(BizCode.ACCOUNT_EXISTS, "账号已存在");
+    }
 
-    long userId = user.getUserId().value();
+    long userId = userPO.getId();
     userRoleRelationMapper.deleteByUserId(userId);
 
     Set<RoleId> roleIds = user.getRoleIds();
@@ -90,6 +135,8 @@ public class UserRepositoryImpl implements UserRepository {
                       .collect(Collectors.toSet())
       );
     }
+
+    return UserId.of(userId);
   }
 
   @Override

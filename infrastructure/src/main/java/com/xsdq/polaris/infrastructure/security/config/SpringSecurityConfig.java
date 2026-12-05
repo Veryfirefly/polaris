@@ -3,6 +3,7 @@ package com.xsdq.polaris.infrastructure.security.config;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xsdq.polaris.application.security.PasswordEncryptor;
 import com.xsdq.polaris.application.service.AuthAppService;
 import com.xsdq.polaris.application.service.AuthorizationAppService;
 import com.xsdq.polaris.infrastructure.security.DatabaseDecisionAuthorizationManager;
@@ -43,6 +44,11 @@ public class SpringSecurityConfig {
   @Bean
   public PasswordEncoder passwordEncoder() {
     return new BCryptPasswordEncoder();
+  }
+
+  @Bean
+  public PasswordEncryptor passwordEncryptor(PasswordEncoder passwordEncoder) {
+    return passwordEncoder::encode;
   }
 
   @Bean

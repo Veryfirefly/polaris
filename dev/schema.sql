@@ -28,10 +28,10 @@ CREATE TABLE IF NOT EXISTS users
     phone       VARCHAR(16)          DEFAULT NULL COMMENT '用户手机号, 预备参数, 防止后面接入sms',
     address     VARCHAR(128)         DEFAULT NULL COMMENT '联系地址',
     avatar_path VARCHAR(512)         DEFAULT NULL COMMENT '头像地址',
-    tenant_id   BIGINT      NOT NULL COMMENT '关联租户id',
-    create_by  BIGINT      NOT NULL COMMENT '由谁创建的用户',
+    tenant_id   BIGINT      DEFAULT NULL COMMENT '关联租户id(多租户未接入前可为空)',
+    create_by  BIGINT      DEFAULT NULL COMMENT '由谁创建的用户',
     create_time TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_by   BIGINT      NOT NULL COMMENT '由谁更改的用户',
+    update_by   BIGINT      DEFAULT NULL COMMENT '由谁更改的用户',
     update_time TIMESTAMP            DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_account (account),
@@ -46,13 +46,14 @@ CREATE TABLE IF NOT EXISTS roles
     entity      VARCHAR(16)   NOT NULL COMMENT '角色权限实体',
     description VARBINARY(64)          DEFAULT NULL COMMENT '角色权限描述',
     status      TINYINT       NOT NULL DEFAULT 1 COMMENT '角色状态, 0: disable, 1: enable',
-    tenant_id   BIGINT        NOT NULL COMMENT '租户id',
-    create_by   BIGINT        NOT NULL COMMENT '由谁创建的角色',
+    tenant_id   BIGINT        DEFAULT NULL COMMENT '租户id(多租户未接入前可为空)',
+    create_by   BIGINT        DEFAULT NULL COMMENT '由谁创建的角色',
     create_time TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_by   BIGINT        NOT NULL COMMENT '由谁更改的角色',
+    update_by   BIGINT        DEFAULT NULL COMMENT '由谁更改的角色',
     update_time TIMESTAMP              DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_tenant_role (tenant_id, entity)
+    UNIQUE KEY uk_tenant_role (tenant_id, entity),
+    UNIQUE KEY uk_entity (entity)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '角色表';
 
 CREATE TABLE IF NOT EXISTS menus
@@ -69,8 +70,8 @@ CREATE TABLE IF NOT EXISTS menus
     title           VARCHAR(64)            DEFAULT NULL COMMENT '菜单名称',
     cacheable       TINYINT                DEFAULT 0 CHECK ( cacheable IN (0, 1) ) COMMENT '是否缓存, 0: 否, 1: 是',
     hidden          TINYINT                DEFAULT 0 CHECK ( hidden IN (0, 1) ) COMMENT '是否隐藏菜单, 0: 否, 1: 是',
-    hidden_header   TINYINT                DEFAULT 0 CHECK ( hidden_header IN (0, 1) ) COMMENT '隐藏菜单栏, 0: 否, 1: 是',
-    hidden_children TINYINT                DEFAULT 0 CHECK ( hidden_children IN (0, 1) ) COMMENT '强制菜单显示为Item而不是SubItem(配合 meta.hidden), 0: 否, 1: 是',
+    hide_header     TINYINT                DEFAULT 0 CHECK ( hide_header IN (0, 1) ) COMMENT '隐藏菜单栏, 0: 否, 1: 是',
+    hide_children_in_menu TINYINT          DEFAULT 0 CHECK ( hide_children_in_menu IN (0, 1) ) COMMENT '强制菜单显示为Item而不是SubItem(配合 meta.hidden), 0: 否, 1: 是',
     url             VARCHAR(128)           DEFAULT NULL COMMENT '接口路径',
     method          VARCHAR(8)             DEFAULT NULL COMMENT 'http请求方法, 与url共同组成支持restful请求',
     permission_id   BIGINT                 DEFAULT NULL COMMENT '只有backend api菜单才会与权限关联',
@@ -107,7 +108,7 @@ CREATE TABLE IF NOT EXISTS user_role_relations
 (
     user_id     BIGINT    NOT NULL COMMENT '用户id',
     role_id     BIGINT    NOT NULL COMMENT '角色id',
-    create_by   BIGINT    NOT NULL COMMENT '由谁创建的关联',
+    create_by   BIGINT    DEFAULT NULL COMMENT '由谁创建的关联',
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (user_id, role_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '用户角色表关联';
@@ -116,7 +117,7 @@ CREATE TABLE IF NOT EXISTS role_menu_relations
 (
     role_id     BIGINT    NOT NULL COMMENT '角色id',
     menu_id     BIGINT    NOT NULL COMMENT '菜单id',
-    create_by   BIGINT    NOT NULL COMMENT '由谁创建的关联',
+    create_by   BIGINT    DEFAULT NULL COMMENT '由谁创建的关联',
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (role_id, menu_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色菜单表关联';
@@ -125,7 +126,7 @@ CREATE TABLE IF NOT EXISTS role_permission_relations
 (
     role_id       BIGINT    NOT NULL COMMENT '角色id',
     permission_id BIGINT    NOT NULL COMMENT '权限id',
-    create_by     BIGINT    NOT NULL COMMENT '由谁创建的关联',
+    create_by     BIGINT    DEFAULT NULL COMMENT '由谁创建的关联',
     create_time   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (role_id, permission_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色权限表关联';

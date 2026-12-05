@@ -20,4 +20,8 @@ public class PageResponse<T> extends Response<PageData<T>> {
   public static <T> PageResponse<T> of(List<T> records, int page, int size, long total) {
     return new PageResponse<>(records, page, size, total);
   }
+
+  public static <T> PageResponse<T> of(PageData<T> pageData) {
+    return new PageResponse<>(pageData.records(), pageData.page(), pageData.size(), pageData.total());
+  }
 }

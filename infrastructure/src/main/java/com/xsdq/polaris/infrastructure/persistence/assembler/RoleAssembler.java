@@ -28,7 +28,10 @@ public class RoleAssembler {
 
     public static RolePO toPO(Role role) {
         RolePO rolePO = new RolePO();
-        rolePO.setId(role.getRoleId().value());
+        // 新建角色时 id 为占位值(0), 由数据库自增生成, 不能写入主键.
+        if (role.getRoleId().value() > 0) {
+            rolePO.setId(role.getRoleId().value());
+        }
         // todo 租户上下文接入后回填租户id(本版本不做多租户)
         rolePO.setName(role.getName());
         rolePO.setEntity(role.getEntity().entity());

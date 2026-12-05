@@ -44,8 +44,20 @@ public class PolarisExceptionAdvice {
 
   @ExceptionHandler(BizException.class)
   public ResponseEntity<Response<Void>> bizException(BizException exception) {
-    log.info("Business exception: [{}] {}", exception.getBizCode().getValue(), exception.getMessage());
-    return ResponseEntity.badRequest().body(Response.error(exception.getBizCode(), exception.getMessage()));
+    BizCode bizCode = exception.getBizCode();
+    log.info("Business exception: [{}] {}", bizCode.getValue(), exception.getMessage());
+    return ResponseEntity.status(toHttpStatus(bizCode))
+        .body(Response.error(bizCode, exception.getMessage()));
+  }
+
+  private static HttpStatus toHttpStatus(BizCode bizCode) {
+    return switch (bizCode) {
+      case USER_NOT_FOUND, ROLE_NOT_FOUND, NOT_FOUND -> HttpStatus.NOT_FOUND;
+      case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+      case ACCESS_DENIED -> HttpStatus.FORBIDDEN;
+      case SYSTEM_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
+      default -> HttpStatus.BAD_REQUEST;
+    };
   }
 
   @ExceptionHandler(IllegalArgumentException.class)
