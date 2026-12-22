@@ -88,11 +88,13 @@ const vueConfig = {
     loaderOptions: {
       less: {
         modifyVars: {
-          // less vars，customize ant design theme
-
-          // 'primary-color': '#F5222D',
-          // 'link-color': '#F5222D',
-          'border-radius-base': '2px'
+          'primary-color': '#087C5D',
+          'border-radius-base': '6px',
+          'border-color-base': '#D7DFE9',
+          'input-placeholder-color': '#98A5B7',
+          'text-color': '#28374D',
+          'heading-color': '#19283E',
+          'layout-body-background': '#F3F6FA'
         },
         // DO NOT REMOVE THIS LINE
         javascriptEnabled: true

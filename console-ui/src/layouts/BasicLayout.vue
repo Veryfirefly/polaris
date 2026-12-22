@@ -1,6 +1,7 @@
 <template>
   <pro-layout
     :title="title"
+    :sider-width="216"
     :menus="menus"
     :collapsed="collapsed"
     :mediaQuery="query"
@@ -11,13 +12,24 @@
     :i18nRender="i18nRender"
     v-bind="settings"
   >
-    <!-- Setting-Drawer 生产环境中不需要显示 -->
-    <setting-drawer :settings="settings" @change="handleSettingChange" />
-    <template v-slot:rightContentRender>
-      <right-content :top-menu="settings.layout === 'topmenu'" :is-mobile="isMobile" :theme="settings.theme" />
+    <setting-drawer v-if="drawerMounted" ref="drawer" :settings="settings" @change="handleSettingChange" />
+    <template v-slot:menuHeaderRender>
+      <polaris-brand :compact="collapsed && !isMobile" subtitle />
     </template>
-    <template v-slot:footerRender>
-      <global-footer />
+    <template v-slot:headerContentRender>
+      <a-breadcrumb v-if="!isMobile" class="page-breadcrumb">
+        <a-breadcrumb-item v-for="route in breadcrumbs" :key="route.path">
+          {{ i18nRender(route.meta.title) }}
+        </a-breadcrumb-item>
+      </a-breadcrumb>
+    </template>
+    <template v-slot:rightContentRender>
+      <right-content
+        :top-menu="settings.layout === 'topmenu'"
+        :is-mobile="isMobile"
+        :theme="settings.theme"
+        @settings="openSettings"
+      />
     </template>
     <router-view />
   </pro-layout>
@@ -31,7 +43,7 @@ import { CONTENT_WIDTH_TYPE, SIDEBAR_TYPE, TOGGLE_MOBILE_TYPE } from '@/store/mu
 
 import defaultSettings from '@/config/defaultSettings'
 import RightContent from '@/components/GlobalHeader/RightContent'
-import GlobalFooter from '@/components/GlobalFooter'
+import PolarisBrand from '@/components/PolarisBrand'
 import LogoSvg from '../assets/logo.svg?inline'
 
 export default {
@@ -39,15 +51,11 @@ export default {
   components: {
     SettingDrawer,
     RightContent,
-    GlobalFooter
+    PolarisBrand
   },
   data () {
     return {
-      // preview.pro.antdv.com only use.
-      isProPreviewSite: process.env.VUE_APP_PREVIEW === 'true' && process.env.NODE_ENV !== 'development',
-      // end
-
-      // base
+      drawerMounted: false,
       menus: [],
       // 侧栏收起状态
       collapsed: false,
@@ -76,10 +84,18 @@ export default {
     }
   },
   computed: {
+    breadcrumbs () {
+      return this.$route.matched.filter(route => route.path && route.path !== '/' && route.meta.title)
+    },
     ...mapState({
       // 动态主路由
       mainMenu: state => state.permission.addRouters
     })
+  },
+  watch: {
+    '$route.path' () {
+      if (this.isMobile) this.collapsed = true
+    }
   },
   created () {
     const routes = this.mainMenu.find(item => item.path === '/')
@@ -103,9 +119,7 @@ export default {
       })
     }
 
-    // first update color
-    // TIPS: THEME COLOR HANDLER!! PLEASE CHECK THAT!!
-    if (process.env.NODE_ENV !== 'production' || process.env.VUE_APP_PREVIEW === 'true') {
+    if (process.env.VUE_APP_PREVIEW === 'true') {
       updateTheme(this.settings.primaryColor)
     }
   },
@@ -127,8 +141,11 @@ export default {
     handleCollapse (val) {
       this.collapsed = val
     },
+    openSettings () {
+      this.drawerMounted = true
+      this.$nextTick(() => this.$refs.drawer.setShow(true))
+    },
     handleSettingChange ({ type, value }) {
-      console.log('type', type, value)
       type && (this.settings[type] = value)
       switch (type) {
         case 'contentWidth':

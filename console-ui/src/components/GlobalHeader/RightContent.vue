@@ -1,19 +1,16 @@
 <template>
   <div :class="wrpCls">
-    <avatar-dropdown :menu="showMenu" :current-user="currentUser" :class="prefixCls" />
-    <select-lang :class="prefixCls" />
+    <avatar-dropdown :current-user="currentUser" :class="prefixCls" @settings="$emit('settings')" />
   </div>
 </template>
 
 <script>
 import AvatarDropdown from './AvatarDropdown'
-import SelectLang from '@/components/SelectLang'
 
 export default {
   name: 'RightContent',
   components: {
-    AvatarDropdown,
-    SelectLang
+    AvatarDropdown
   },
   props: {
     prefixCls: {
@@ -33,27 +30,17 @@ export default {
       required: true
     }
   },
-  data () {
-    return {
-      showMenu: true,
-      currentUser: {}
-    }
-  },
   computed: {
+    currentUser () {
+      const { nickname, account, avatar } = this.$store.getters.userInfo
+      return { name: nickname || account, avatar }
+    },
     wrpCls () {
       return {
         'ant-pro-global-header-index-right': true,
         [`ant-pro-global-header-index-${(this.isMobile || !this.topMenu) ? 'light' : this.theme}`]: true
       }
     }
-  },
-  mounted () {
-    setTimeout(() => {
-      console.log(this.$store.getters.userInfo)
-      this.currentUser = {
-        name: this.$store.getters.userInfo.nickname
-      }
-    }, 1500)
   }
 }
 </script>

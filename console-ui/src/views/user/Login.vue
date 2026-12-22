@@ -1,283 +1,155 @@
 <template>
-  <div class="main">
-    <a-form
-      id="formLogin"
-      class="user-layout-login"
-      ref="formLogin"
-      :form="form"
-      @submit="handleSubmit"
-    >
-      <a-tabs
-        :activeKey="customActiveKey"
-        :tabBarStyle="{ textAlign: 'center', borderBottom: 'unset' }"
-        @change="handleTabClick"
+  <a-form id="formLogin" class="login-form" :form="form" @submit.prevent="handleSubmit">
+    <h1>欢迎登录 Polaris</h1>
+    <p>水电门店管理系统</p>
+
+    <a-alert
+      v-if="errorMessage"
+      type="error"
+      show-icon
+      closable
+      :message="errorMessage"
+      @close="errorMessage = ''"
+    />
+    <a-form-item label="账号" :colon="false">
+      <a-input
+        v-decorator="['account', { rules: [{ required: true, message: '请输入帐户名或邮箱地址' }] }]"
+        size="large"
+        autocomplete="username"
+        placeholder="请输入账户名"
+        auto-focus
       >
-        <!-- 账号密码登录 -->
-        <a-tab-pane key="tab1" tab="账号密码登录">
-          <a-alert
-            v-if="isLoginError"
-            type="error"
-            showIcon
-            style="margin-bottom: 24px;"
-            :message="errorMessage"
-            closable
-            :after-close="resetAlert"/>
-          <a-form-item>
-            <a-input
-              size="large"
-              type="text"
-              placeholder="请输入账户名"
-              v-decorator="[
-                'account',
-                {rules: [{ required: true, message: '请输入帐户名或邮箱地址' }, { validator: handleUsernameOrEmail }], validateTrigger: 'change'}
-              ]"
-            >
-              <a-icon slot="prefix" type="user" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-            </a-input>
-          </a-form-item>
+        <a-icon slot="prefix" type="user" />
+      </a-input>
+    </a-form-item>
+    <a-form-item label="密码" :colon="false">
+      <a-input-password
+        v-decorator="['password', { rules: [{ required: true, message: '请输入密码' }], validateTrigger: 'blur' }]"
+        size="large"
+        autocomplete="current-password"
+        placeholder="请输入账户密码"
+      >
+        <a-icon slot="prefix" type="lock" />
+      </a-input-password>
+    </a-form-item>
 
-          <a-form-item>
-            <a-input-password
-              size="large"
-              placeholder="请输入账户密码"
-              v-decorator="[
-                'password',
-                {rules: [{ required: true, message: '请输入密码' }], validateTrigger: 'blur'}
-              ]"
-            >
-              <a-icon slot="prefix" type="lock" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-            </a-input-password>
-          </a-form-item>
-        </a-tab-pane>
-        <!-- 手机号登录 -->
-        <a-tab-pane key="tab2" tab="手机号登录" disabled>
-          <a-form-item>
-            <a-input size="large" type="text" placeholder="手机号" v-decorator="['mobile', {rules: [{ required: true, pattern: /^1[34578]\d{9}$/, message: '请输入正确的手机号' }], validateTrigger: 'change'}]">
-              <a-icon slot="prefix" type="mobile" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-            </a-input>
-          </a-form-item>
-
-          <a-row :gutter="16">
-            <a-col class="gutter-row" :span="16">
-              <a-form-item>
-                <a-input size="large" type="text" placeholder="验证码" v-decorator="['captcha', {rules: [{ required: true, message: '请输入验证码' }], validateTrigger: 'blur'}]">
-                  <a-icon slot="prefix" type="mail" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input>
-              </a-form-item>
-            </a-col>
-            <a-col class="gutter-row" :span="8">
-              <a-button
-                class="getCaptcha"
-                tabindex="-1"
-                :disabled="state.smsSendBtn"
-                @click.stop.prevent="getCaptcha"
-                v-text="!state.smsSendBtn && '获取验证码' || (state.time+' s')"
-              ></a-button>
-            </a-col>
-          </a-row>
-        </a-tab-pane>
-      </a-tabs>
-
-      <a-form-item>
-        <a-checkbox v-decorator="['rememberMe', { valuePropName: 'checked' }]">自动登录</a-checkbox>
-        <router-link
-          :to="{ name: 'recover', params: { user: 'aaa'} }"
-          class="forge-password"
-          style="float: right;"
-        >忘记密码</router-link>
-      </a-form-item>
-
-      <a-form-item style="margin-top:24px">
-        <a-button
-          size="large"
-          type="primary"
-          htmlType="submit"
-          class="login-button"
-          :loading="state.loginBtn"
-          :disabled="state.loginBtn"
-        >确定</a-button>
-      </a-form-item>
-
-      <div class="user-login-other">
-        <router-link disabled class="register" :to="{ name: 'register' }">注册账户</router-link>
-      </div>
-    </a-form>
-
-  </div>
+    <div class="login-form__options">
+      <a-checkbox v-decorator="['rememberMe', { valuePropName: 'checked' }]">自动登录</a-checkbox>
+      <a-dropdown :trigger="['click']" placement="bottomRight">
+        <button type="button" aria-label="更多登录选项"><a-icon type="ellipsis" /></button>
+        <a-menu slot="overlay">
+          <a-menu-item key="recover"><router-link :to="{ name: 'recover' }">忘记密码</router-link></a-menu-item>
+          <a-menu-item key="mobile" disabled>手机号登录</a-menu-item>
+          <a-menu-item key="register"><router-link disabled :to="{ name: 'register' }">注册账户</router-link></a-menu-item>
+        </a-menu>
+      </a-dropdown>
+    </div>
+    <a-button type="primary" html-type="submit" block :loading="submitting">登录</a-button>
+  </a-form>
 </template>
 
 <script>
 import { mapActions } from 'vuex'
 import { timeFix } from '@/utils/util'
-import { getSmsCaptcha } from '@/api/login'
 
 export default {
-  components: {
-
-  },
+  name: 'Login',
   data () {
     return {
-      customActiveKey: 'tab1',
-      loginBtn: false,
-      isLoginError: false,
       form: this.$form.createForm(this),
-      state: {
-        time: 60,
-        loginBtn: false,
-        smsSendBtn: false
-      },
+      submitting: false,
       errorMessage: ''
     }
   },
-  created () {
-
-  },
   methods: {
-    ...mapActions(['Login', 'Logout']),
-    // handler
-    handleUsernameOrEmail (rule, value, callback) {
-      const { state } = this
-      const regex = /^([a-zA-Z0-9_-])+@([a-zA-Z0-9_-])+((\.[a-zA-Z0-9_-]{2,3}){1,2})$/
-      if (regex.test(value)) {
-        state.loginType = 0
-      } else {
-        state.loginType = 1
-      }
-      callback()
-    },
-    handleTabClick (key) {
-      this.customActiveKey = key
-      // this.form.resetFields()
-    },
-    handleSubmit (e) {
-      e.preventDefault()
-      const {
-        form: { validateFields },
-        state,
-        customActiveKey,
-        Login
-      } = this
-
-      state.loginBtn = true
-
-      const validateFieldsKey = customActiveKey === 'tab1' ? ['account', 'password'] : ['mobile', 'captcha']
-
-      validateFields(validateFieldsKey, { force: true }, (err, values) => {
-        if (!err) {
-          // 后端登录接口约定: { account, password }
-          const loginParams = { account: values.account, password: values.password }
-          Login(loginParams)
-            .then((res) => this.loginSuccess(res))
-            .catch(err => this.requestFailed(err))
-            .finally(() => {
-              state.loginBtn = false
-            })
-        } else {
-          setTimeout(() => {
-            state.loginBtn = false
-          }, 600)
+    ...mapActions(['Login']),
+    handleSubmit () {
+      if (this.submitting) return
+      this.form.validateFields(['account', 'password'], { force: true }, async (error, values) => {
+        if (error) return
+        this.submitting = true
+        try {
+          await this.Login({ account: values.account, password: values.password })
+          this.$router.push({ path: '/' })
+          this.$notification.success({ message: '欢迎', description: `${timeFix()}，欢迎回来` })
+          this.errorMessage = ''
+        } catch (err) {
+          this.errorMessage = err.message || '登录失败，请稍后重试'
+        } finally {
+          this.submitting = false
         }
       })
-    },
-    getCaptcha (e) {
-      e.preventDefault()
-      const { form: { validateFields }, state } = this
-
-      validateFields(['mobile'], { force: true }, (err, values) => {
-        if (!err) {
-          state.smsSendBtn = true
-
-          const interval = window.setInterval(() => {
-            if (state.time-- <= 0) {
-              state.time = 60
-              state.smsSendBtn = false
-              window.clearInterval(interval)
-            }
-          }, 1000)
-
-          const hide = this.$message.loading('验证码发送中..', 0)
-          getSmsCaptcha({ mobile: values.mobile }).then(res => {
-            setTimeout(hide, 2500)
-            this.$notification['success']({
-              message: '提示',
-              description: '验证码获取成功，您的验证码为：' + res.result.captcha,
-              duration: 8
-            })
-          }).catch(err => {
-            setTimeout(hide, 1)
-            clearInterval(interval)
-            state.time = 60
-            state.smsSendBtn = false
-            this.requestFailed(err)
-          })
-        }
-      })
-    },
-    loginSuccess (res) {
-      this.$router.push({ path: '/' })
-
-      this.$notification['success']({
-        message: '欢迎',
-        description: `${timeFix()}，欢迎回来`
-      })
-
-      this.isLoginError = false
-    },
-    requestFailed (err) {
-      this.isLoginError = true
-      this.errorMessage = (err && err.message) || '登录失败, 请稍后重试'
-    },
-    resetAlert () {
-      this.isLoginError = false
     }
   }
 }
 </script>
 
-<style lang="less" scoped>
-.user-layout-login {
-  label {
-    font-size: 14px;
+<style lang="less">
+.login-form {
+  font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  width: 396px;
+  max-width: 100%;
+  min-height: 448px;
+  color: #28374d;
+
+  h1 {
+    margin: 0 0 14px;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 48px;
+    color: #0d1b31;
   }
 
-  .getCaptcha {
-    display: block;
-    width: 100%;
-    height: 40px;
-  }
-
-  .forge-password {
-    font-size: 14px;
-  }
-
-  button.login-button {
-    padding: 0 15px;
+  p {
+    margin-bottom: 42px;
+    color: #65748b;
     font-size: 16px;
-    height: 40px;
-    width: 100%;
+    line-height: 24px;
   }
 
-  .user-login-other {
-    text-align: left;
-    margin-top: 24px;
+  .ant-alert, .ant-form-item { margin-bottom: 22px; }
+  .ant-form-item-label {
+    display: block;
+    padding-bottom: 10px;
     line-height: 22px;
+    text-align: left;
 
-    .item-icon {
-      font-size: 24px;
-      color: rgba(0, 0, 0, 0.2);
-      margin-left: 16px;
-      vertical-align: middle;
+    label { color: inherit; font-weight: 500; }
+    label::before { display: none; }
+  }
+
+  .ant-input-affix-wrapper {
+    .ant-input { height: 48px; padding-left: 44px; font-size: 15px; }
+    .ant-input-prefix, .ant-input-suffix {
+      font-size: 18px;
+      color: #8b99ab;
+    }
+    .ant-input-prefix { left: 14px; }
+    .ant-input-suffix { right: 14px; }
+  }
+
+  &__options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 40px;
+    height: 22px;
+
+    button {
+      background: transparent;
+      border: 0;
+      font-size: 20px;
+      padding: 0 4px;
       cursor: pointer;
-      transition: color 0.3s;
-
-      &:hover {
-        color: #1890ff;
-      }
+      color: #65748b;
     }
+  }
 
-    .register {
-      float: right;
-    }
+  .ant-btn { height: 48px; font-size: 16px; font-weight: 500; }
+
+  @media (max-width: 480px) {
+    h1 { font-size: 28px; }
+    p { margin-bottom: 26px; }
   }
 }
 </style>

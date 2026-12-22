@@ -1,120 +1,94 @@
 <template>
-  <a-card :bordered="false">
-    <div class="table-page-search-wrapper">
-      <a-form layout="inline">
-        <a-row :gutter="48">
-          <a-col :md="8" :sm="24">
-            <a-form-item label="关键字">
-              <a-input
-                v-model="searchForm.keyword"
-                placeholder="账号 / 昵称"
-                allow-clear
-                @pressEnter="handleSearch"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :md="8" :sm="24">
-            <a-form-item label="状态">
-              <a-select v-model="searchForm.status" placeholder="全部" allow-clear style="width: 100%">
-                <a-select-option :value="1">正常</a-select-option>
-                <a-select-option :value="0">冻结</a-select-option>
-                <a-select-option :value="2">未激活</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :md="8" :sm="24">
-            <span class="table-page-search-submitButtons">
-              <a-button type="primary" icon="search" @click="handleSearch">查询</a-button>
-              <a-button style="margin-left: 8px" @click="handleReset">重置</a-button>
-            </span>
-          </a-col>
-        </a-row>
-      </a-form>
-    </div>
+  <system-page title="用户管理">
+    <a-button v-if="canManage" slot="actions" type="primary" icon="plus" @click="openCreate">新建用户</a-button>
 
-    <div class="table-operator" style="margin-bottom: 16px" v-if="canManage">
-      <a-button type="primary" icon="plus" @click="openCreate">新建用户</a-button>
-    </div>
+    <list-filters
+      v-model="searchForm.keyword"
+      placeholder="账号 / 昵称"
+      @search="handleSearch"
+      @reset="handleReset"
+    >
+      <label for="user-status">状态</label>
+      <a-select id="user-status" v-model="searchForm.status" placeholder="全部" allow-clear>
+        <a-select-option :value="1">正常</a-select-option>
+        <a-select-option :value="0">冻结</a-select-option>
+        <a-select-option :value="2">未激活</a-select-option>
+      </a-select>
+    </list-filters>
 
     <a-table
       row-key="userId"
-      size="middle"
       :columns="columns"
       :data-source="records"
       :loading="loading"
       :pagination="pagination"
       @change="handleTableChange"
     >
-      <span slot="roleNames" slot-scope="text">
-        <a-tag v-for="name in (text || [])" :key="name" color="blue">{{ name }}</a-tag>
-        <span v-if="!text || text.length === 0">-</span>
-      </span>
+      <div slot="roleNames" slot-scope="names" class="role-tags">
+        <a-tag v-for="name in names" :key="name">{{ name }}</a-tag>
+        <span v-if="!names || !names.length">-</span>
+      </div>
 
-      <span slot="status" slot-scope="text, record">
-        <a-switch
-          :checked="text === 1"
-          :disabled="!canManage || isSelf(record)"
-          checked-children="正常"
-          un-checked-children="冻结"
-          @change="checked => handleStatusChange(record, checked)"
-        />
-      </span>
+      <status-switch
+        slot="status"
+        slot-scope="status, record"
+        :active="status === 1"
+        :disabled="!canManage || isSelf(record)"
+        subject="用户"
+        active-text="正常"
+        inactive-text="冻结"
+        :warning="`冻结后，${record.nickname || record.account} 将立即下线，且无法登录。`"
+        @confirm="handleStatusChange(record, $event)"
+      />
 
-      <span slot="createTime" slot-scope="text">{{ formatTime(text) }}</span>
-
-      <span slot="action" slot-scope="text, record" v-if="canManage">
-        <a @click="openEdit(record)">编辑</a>
-        <a-divider type="vertical" v-if="!isSelf(record)" />
-        <a-popconfirm v-if="!isSelf(record)" title="确认删除该用户?" @confirm="handleDelete(record)">
-          <a class="ant-dropdown-link">删除</a>
-        </a-popconfirm>
-      </span>
+      <record-actions
+        slot="action"
+        slot-scope="text, record"
+        delete-title="确认删除该用户？"
+        :allow-delete="!isSelf(record)"
+        @edit="openEdit(record)"
+        @delete="handleDelete(record)"
+      />
     </a-table>
 
-    <a-modal
+    <editor-modal
       :title="modal.title"
       :visible="modal.visible"
-      :confirm-loading="modal.submitting"
-      :destroy-on-close="true"
-      width="640px"
+      :submitting="modal.submitting"
       @ok="handleSubmit"
       @cancel="closeModal"
     >
       <a-form :form="form">
-        <a-form-item label="账号" :label-col="labelCol" :wrapper-col="wrapperCol">
+        <a-form-item label="账号">
           <a-input
             :disabled="modal.mode === 'edit'"
-            placeholder="6-20位字母或数字"
+            :auto-focus="modal.mode === 'create'"
+            placeholder="6-20 位字母或数字"
             v-decorator="['account', { rules: [{ required: modal.mode === 'create', message: '请输入账号' }] }]"
           />
         </a-form-item>
-        <a-form-item
-          v-if="modal.mode === 'create'"
-          label="初始密码"
-          :label-col="labelCol"
-          :wrapper-col="wrapperCol"
-        >
+        <a-form-item v-if="modal.mode === 'create'" label="初始密码">
           <a-input-password
             placeholder="请输入初始密码"
             v-decorator="['password', { rules: [{ required: true, message: '请输入初始密码' }] }]"
           />
         </a-form-item>
-        <a-form-item label="昵称" :label-col="labelCol" :wrapper-col="wrapperCol">
+        <a-form-item label="昵称">
           <a-input
             placeholder="请输入昵称"
             v-decorator="['nickname', { rules: [{ required: true, message: '请输入昵称' }] }]"
           />
         </a-form-item>
-        <a-form-item label="邮箱" :label-col="labelCol" :wrapper-col="wrapperCol">
+        <a-form-item label="邮箱">
           <a-input placeholder="请输入邮箱" v-decorator="['email']" />
         </a-form-item>
-        <a-form-item label="手机号" :label-col="labelCol" :wrapper-col="wrapperCol">
+        <a-form-item label="手机号">
           <a-input placeholder="请输入手机号" v-decorator="['contact']" />
         </a-form-item>
-        <a-form-item label="联系地址" :label-col="labelCol" :wrapper-col="wrapperCol">
+        <a-form-item label="联系地址">
           <a-input placeholder="请输入联系地址" v-decorator="['address']" />
         </a-form-item>
-        <a-form-item label="角色" :label-col="labelCol" :wrapper-col="wrapperCol">
+        <a-form-item label="角色">
           <a-select mode="multiple" placeholder="请选择角色" v-decorator="['roleIds']">
             <a-select-option v-for="role in allRoles" :key="role.roleId" :value="role.roleId">
               {{ role.name }}
@@ -122,42 +96,49 @@
           </a-select>
         </a-form-item>
       </a-form>
-    </a-modal>
-  </a-card>
+    </editor-modal>
+  </system-page>
 </template>
 
 <script>
 import { listUsers, createUser, updateUser, changeUserStatus, deleteUser, listAllRoles } from '@/api/system'
-import { Modal } from 'ant-design-vue'
-
-const STATUS_TEXT = { 0: '冻结', 1: '正常', 2: '未激活' }
+import SystemPage from '../components/SystemPage'
+import ListFilters from '../components/ListFilters'
+import StatusSwitch from '../components/StatusSwitch'
+import RecordActions from '../components/RecordActions'
+import EditorModal from '../components/EditorModal'
+import { createPagination, formatTime } from '../records'
 
 export default {
   name: 'SystemUser',
+  components: { SystemPage, ListFilters, StatusSwitch, RecordActions, EditorModal },
   data () {
     return {
-      labelCol: { span: 5 },
-      wrapperCol: { span: 17 },
       form: this.$form.createForm(this),
       loading: false,
       records: [],
       allRoles: [],
       searchForm: { keyword: '', status: undefined },
-      pagination: { current: 1, pageSize: 10, total: 0, showSizeChanger: true, showTotal: total => `共 ${total} 条` },
-      columns: [
-        { title: '账号', dataIndex: 'account', width: 140 },
-        { title: '昵称', dataIndex: 'nickname', width: 140 },
-        { title: '角色', dataIndex: 'roleNames', scopedSlots: { customRender: 'roleNames' } },
-        { title: '邮箱', dataIndex: 'email', width: 200 },
-        { title: '手机号', dataIndex: 'contact', width: 140 },
-        { title: '状态', dataIndex: 'status', width: 110, scopedSlots: { customRender: 'status' } },
-        { title: '创建时间', dataIndex: 'createTime', width: 170, scopedSlots: { customRender: 'createTime' } },
-        { title: '操作', width: 140, scopedSlots: { customRender: 'action' } }
-      ],
+      pagination: createPagination(),
       modal: { visible: false, mode: 'create', title: '新建用户', submitting: false, record: null }
     }
   },
   computed: {
+    columns () {
+      const columns = [
+        { title: '账号', dataIndex: 'account', width: 136 },
+        { title: '昵称', dataIndex: 'nickname', width: 90 },
+        { title: '角色', dataIndex: 'roleNames', scopedSlots: { customRender: 'roleNames' } },
+        { title: '邮箱', dataIndex: 'email', width: 188, className: 'record-detail' },
+        { title: '手机号', dataIndex: 'contact', width: 136, className: 'record-detail' },
+        { title: '状态', dataIndex: 'status', width: 94, scopedSlots: { customRender: 'status' } },
+        { title: '创建时间', dataIndex: 'createTime', width: 199, className: 'record-detail', customRender: formatTime }
+      ]
+      if (this.canManage) {
+        columns.push({ title: '操作', width: 122, scopedSlots: { customRender: 'action' } })
+      }
+      return columns
+    },
     canManage () {
       return this.$store.getters.roles.includes('system:user:manage')
     },
@@ -171,12 +152,6 @@ export default {
     this.loadRoles()
   },
   methods: {
-    statusLabel (status) {
-      return STATUS_TEXT[status] || '未知'
-    },
-    formatTime (value) {
-      return value ? value.replace('T', ' ').substring(0, 19) : '-'
-    },
     loadData () {
       this.loading = true
       const { current, pageSize } = this.pagination
@@ -238,23 +213,16 @@ export default {
           return
         }
         this.modal.submitting = true
+        const profile = {
+          nickname: values.nickname,
+          email: values.email,
+          contact: values.contact,
+          address: values.address,
+          roleIds: values.roleIds || []
+        }
         const request = this.modal.mode === 'create'
-          ? createUser({
-            account: values.account,
-            password: values.password,
-            nickname: values.nickname,
-            email: values.email,
-            contact: values.contact,
-            address: values.address,
-            roleIds: values.roleIds || []
-          })
-          : updateUser(this.modal.record.userId, {
-            nickname: values.nickname,
-            email: values.email,
-            contact: values.contact,
-            address: values.address,
-            roleIds: values.roleIds || []
-          })
+          ? createUser({ account: values.account, password: values.password, ...profile })
+          : updateUser(this.modal.record.userId, profile)
 
         request.then(() => {
           this.$message.success('保存成功')
@@ -275,15 +243,6 @@ export default {
         this.$message.warning('不能修改当前登录用户的状态')
         return
       }
-      Modal.confirm({
-        title: checked ? '确认启用该用户?' : '确认冻结该用户?',
-        content: checked ? '' : '冻结后该用户将立即下线, 且无法登录.',
-        okText: '确定',
-        cancelText: '取消',
-        onOk: () => this.doStatusChange(record, checked)
-      })
-    },
-    doStatusChange (record, checked) {
       changeUserStatus(record.userId, checked ? 1 : 0).then(() => {
         this.$message.success(checked ? '已启用' : '已冻结')
         this.loadData()
@@ -303,8 +262,4 @@ export default {
 }
 </script>
 
-<style lang="less" scoped>
-.table-page-search-wrapper {
-  margin-bottom: 16px;
-}
-</style>
+<style lang="less" src="../records.less"></style>

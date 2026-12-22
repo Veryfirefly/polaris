@@ -1,36 +1,172 @@
-@import "~ant-design-vue/es/style/themes/default.less";
+@import '~ant-design-vue/es/style/themes/default.less';
 
-.ant-pro-global-header-index-right {
-  margin-right: 8px;
+@navy: #0d1b31;
+@mint: #44e2ac;
 
-  &.ant-pro-global-header-index-dark {
-    .ant-pro-global-header-index-action {
-      color: hsla(0, 0%, 100%, .85);
+.ant-pro-basicLayout, .system-editor, .system-confirm {
+  font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+}
 
-      &:hover {
-        background: #1890ff;
+.ant-pro-basicLayout {
+  .ant-pro-basicLayout-content {
+    margin: 0;
+    padding: 20px 24px 24px;
+    min-width: 0;
+  }
+
+  .ant-layout-footer { display: none; }
+
+  .ant-pro-global-header {
+    display: flex;
+    align-items: center;
+    padding-right: 24px;
+    box-shadow: 0 1px 0 #e7ecf2;
+
+    &-logo svg {
+      padding: 3px;
+      background: @navy;
+      border-radius: 7px;
+    }
+
+    &-trigger {
+      padding: 0 20px 0 24px;
+      color: #65748b;
+      font-size: 20px;
+    }
+
+    &-content { min-width: 0; }
+    &-index-right { display: flex; }
+    &-index-right .account-trigger {
+      display: inline-flex;
+      padding: 0;
+    }
+  }
+
+  .page-breadcrumb {
+    padding-left: 20px;
+    border-left: 1px solid #d7dfe9;
+    color: #65748b;
+    line-height: 18px;
+
+    .ant-breadcrumb-separator { margin: 0 13px; color: #b4becc; }
+    > span:last-child { font-weight: 500; color: @heading-color; }
+  }
+
+  @media (max-width: 760px) {
+    .ant-pro-basicLayout-content { padding: 16px; }
+    .ant-pro-global-header { padding-right: 16px; }
+  }
+}
+
+.ant-pro-sider-menu .ant-drawer {
+  .ant-drawer-content { background: @navy; }
+  .ant-drawer-close { color: #b8c6d9; }
+}
+
+// 抽屉和桌面共用 Pro Layout 的菜单结构。
+.ant-pro-sider-menu-sider.ant-layout-sider {
+  box-shadow: none;
+
+  .ant-pro-sider-menu-logo {
+    height: 78px;
+    line-height: 78px;
+    padding-left: 21px;
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 16px 0;
+      border-bottom: 1px solid #22334a;
+    }
+    background: @navy;
+
+    a { display: flex; align-items: center; height: 100%; }
+    img { width: 42px; height: 42px; }
+  }
+
+  &.ant-layout-sider-collapsed .ant-pro-sider-menu-logo { padding-left: 19px; }
+
+  &:not(.light) {
+    background: @navy;
+    .ant-menu-dark, .ant-menu-sub { background: transparent; box-shadow: none; }
+    &:not(.ant-layout-sider-collapsed) .ant-layout-sider-children {
+      background: url('~@/assets/polaris/sidebar-scene.svg') center bottom / 216px 253px no-repeat;
+    }
+  }
+
+  .ant-menu-root { padding-top: 14px; }
+  &.fix-sider-bar .ant-menu-root { height: calc(100vh - 78px); }
+
+  .ant-menu-dark.ant-menu-inline {
+    .ant-menu-submenu-title {
+      height: 44px;
+      margin: 0 0 6px;
+      font-size: 15px;
+      line-height: 44px;
+      color: #f6faff;
+    }
+
+    .anticon { font-size: 18px; margin-right: 12px; }
+    .ant-menu-submenu-arrow { right: 26px; }
+    .ant-menu-item {
+      width: auto;
+      height: 44px;
+      margin: 0 12px 6px;
+      line-height: 44px;
+      border-radius: 6px;
+
+      a { color: #b8c6d9; }
+      &:hover { background: #192c45; }
+      &:hover a { color: #fff; }
+    }
+
+    .ant-menu-sub > .ant-menu-item { padding-left: 29px !important; }
+
+    .ant-menu-item-selected {
+      background: #113e3d;
+
+      a { color: #aeffe1; font-weight: 600; }
+      .anticon { color: @mint; }
+      &::before {
+        content: '';
+        position: absolute;
+        top: 11px;
+        left: 0;
+        width: 3px;
+        height: 22px;
+        border-radius: 2px;
+        background: @mint;
       }
-    }
-  }
-
-  .ant-pro-account-avatar {
-    .antd-pro-global-header-index-avatar {
-      margin: ~'calc((@{layout-header-height} - 24px) / 2)' 0;
-      margin-right: 8px;
-      color: @primary-color;
-      vertical-align: top;
-      background: rgba(255, 255, 255, 0.85);
-    }
-  }
-
-  .menu {
-    .anticon {
-      margin-right: 8px;
-    }
-
-    .ant-dropdown-menu-item {
-      min-width: 100px;
     }
   }
 }
 
+@media (max-height: 560px) {
+  .ant-pro-sider-menu-sider .ant-layout-sider-children { background-image: none !important; }
+}
+
+// 设置入口在账户菜单中。
+.ant-pro-setting-drawer-handle { display: none; }
+
+.ant-modal-mask { background-color: rgba(10, 23, 41, .47); }
+
+.system-confirm.ant-modal-confirm {
+  .ant-modal-content { border-radius: 10px; }
+  .ant-modal-body { padding: 26px 24px 24px; }
+  .ant-modal-confirm-body {
+    .anticon { margin: 3px 14px 0 2px; }
+    .ant-modal-confirm-title { font-size: 18px; line-height: 28px; font-weight: 600; }
+    .ant-modal-confirm-content { margin: 14px 0 0 38px; color: #65748b; line-height: 24px; }
+  }
+  .ant-modal-confirm-btns {
+    margin-top: 46px;
+    .ant-btn { height: 36px; min-width: 72px; }
+    .ant-btn + .ant-btn { margin-left: 10px; min-width: 106px; }
+    .ant-btn-danger { color: white; background: @error-color; border-color: @error-color; }
+  }
+}
+
+@media (min-height: 700px) {
+  .system-confirm .ant-modal-centered .ant-modal { padding-bottom: 66px; }
+  .system-editor.ant-modal-centered .ant-modal { padding-bottom: 28px; }
+}
