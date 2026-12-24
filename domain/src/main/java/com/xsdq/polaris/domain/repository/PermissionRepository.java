@@ -23,7 +23,7 @@ public interface PermissionRepository {
 
   List<Permission> findAll();
 
-  void save(Permission permission);
+  PermissionId save(Permission permission);
 
   void remove(Permission permission);
 }

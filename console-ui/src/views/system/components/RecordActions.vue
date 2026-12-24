@@ -1,6 +1,6 @@
 <template>
   <div class="record-actions">
-    <button type="button" @click="$emit('edit')">编辑</button>
+    <button v-if="allowEdit" type="button" @click="$emit('edit')">编辑</button>
     <slot />
     <a-popconfirm
       v-if="allowDelete"
@@ -22,6 +22,7 @@ export default {
   name: 'RecordActions',
   props: {
     deleteTitle: { type: String, required: true },
+    allowEdit: { type: Boolean, default: true },
     allowDelete: { type: Boolean, default: true }
   }
 }

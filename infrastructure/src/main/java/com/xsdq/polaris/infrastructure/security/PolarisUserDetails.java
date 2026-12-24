@@ -30,6 +30,7 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
   private LocalDateTime createTime;
   private LocalDateTime updateTime;
   private Set<Long> roleIds;
+  private boolean systemAdmin;
 
   private String token;
   private String userAgent;

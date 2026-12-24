@@ -32,6 +32,7 @@ public record UserRecordDTO(
 		short status,
 		Set<Long> roleIds,
 		Set<String> roleNames,
+		boolean manageable,
 		LocalDateTime createTime,
 		LocalDateTime updateTime) {
 }

@@ -7,19 +7,7 @@
 	<select id="selectPermissionIdsByRoleId" resultType="java.lang.Long">
 		select permission_id
 		from role_permission_relations
-		where role_id=#{roleId}
+		where deleted_at IS NULL and role_id=#{roleId}
 	</select>
-
-	<delete id="deleteByRoleId">
-		delete from role_permission_relations where role_id=#{roleId}
-	</delete>
-
-	<insert id="batchInsertRolePermissionRelations">
-		insert into role_permission_relations(role_id, permission_id)
-		values
-		<foreach collection="permissionIds" item="permissionId" separator=",">
-			(#{roleId}, #{permissionId})
-		</foreach>
-	</insert>
 
 </mapper>

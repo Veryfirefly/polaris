@@ -1,9 +1,8 @@
 package com.xsdq.polaris.infrastructure.repository;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
+import static com.xsdq.polaris.infrastructure.repository.RelationHistory.Relation.ROLE_PERMISSION;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -13,16 +12,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 import com.xsdq.polaris.common.response.PageData;
-import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.model.role.Role;
 import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 import com.xsdq.polaris.infrastructure.mapper.RoleMapper;
-import com.xsdq.polaris.infrastructure.mapper.RoleMenuRelationMapper;
-import com.xsdq.polaris.infrastructure.mapper.RolePermissionRelationMapper;
-import com.xsdq.polaris.infrastructure.mapper.UserRoleRelationMapper;
 import com.xsdq.polaris.infrastructure.persistence.RolePO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.RoleAssembler;
 
@@ -34,19 +29,12 @@ import org.springframework.util.StringUtils;
 public class RoleRepositoryImpl implements RoleRepository {
 
     private final RoleMapper roleMapper;
-    private final RolePermissionRelationMapper rolePermissionRelationMapper;
-    private final RoleMenuRelationMapper roleMenuRelationMapper;
-    private final UserRoleRelationMapper userRoleRelationMapper;
+    private final RelationHistory history;
 
-    public RoleRepositoryImpl(RoleMapper roleMapper,
-                              RolePermissionRelationMapper rolePermissionRelationMapper,
-                              RoleMenuRelationMapper roleMenuRelationMapper,
-                              UserRoleRelationMapper userRoleRelationMapper) {
+    public RoleRepositoryImpl(RoleMapper roleMapper, RelationHistory history) {
         this.roleMapper = roleMapper;
-		this.rolePermissionRelationMapper = rolePermissionRelationMapper;
-		this.roleMenuRelationMapper = roleMenuRelationMapper;
-		this.userRoleRelationMapper = userRoleRelationMapper;
-	}
+        this.history = history;
+    }
 
     @Override
     public Optional<Role> findById(RoleId id) {
@@ -54,10 +42,7 @@ public class RoleRepositoryImpl implements RoleRepository {
         if (rolePO == null)
             return Optional.empty();
 
-        Set<Long> permissionIds = rolePermissionRelationMapper.selectPermissionIdsByRoleId(id.value());
-        Set<Long> menuIds = roleMenuRelationMapper.selectMenuIdsByRoleId(id.value());
-
-        return Optional.of(RoleAssembler.toDomain(rolePO, permissionIds, menuIds));
+        return assembleCompleteRole(List.of(rolePO)).stream().findFirst();
     }
 
     @Override
@@ -87,6 +72,7 @@ public class RoleRepositoryImpl implements RoleRepository {
 
     @Override
     public List<Role> findByIds(Collection<RoleId> ids) {
+        if (ids.isEmpty()) return List.of();
         List<RolePO> rolePOs = roleMapper.selectByIds(
                 ids.stream()
                         .map(RoleId::value)
@@ -107,66 +93,23 @@ public class RoleRepositoryImpl implements RoleRepository {
 
         // 使用数据库自增id时, 新建Role对象只有当执行数据库成功(insert/update)时才会分配id,
         // 所以此处建议使用po对象的主键id.
-        applyRolePermissionRelations(rolePO.getId(), role.getPermissionIds());
-        applyRoleMenuRelations(rolePO.getId(), role.getMenuIds());
+        history.sync(ROLE_PERMISSION, rolePO.getId(), role.getPermissionIds().stream()
+                .map(PermissionId::value).collect(Collectors.toSet()));
         return RoleId.of(rolePO.getId());
     }
 
     @Override
     public void remove(Role role) {
-        long roleId = role.getRoleId().value();
-        doRemovePermissionRelations(roleId);
-        doRemoveMenuRelations(roleId);
-        // 清理用户-角色关联, 避免删除角色后留下孤儿关系.
-        userRoleRelationMapper.deleteByRoleId(roleId);
-        roleMapper.deleteById(roleId);
+        role.requireRemovable();
+        long id = role.getRoleId().value();
+        history.sync(ROLE_PERMISSION, id, Set.of());
+        history.archiveRoleMembers(id);
+        history.archive(roleMapper, id);
     }
 
-    private void doRemovePermissionRelations(long roleId) {
-        rolePermissionRelationMapper.deleteByRoleId(roleId);
-    }
-
-    private void doRemoveMenuRelations(long roleId) {
-        roleMenuRelationMapper.deleteByRoleId(roleId);
-    }
-
-    private void applyRolePermissionRelations(long roleId, Set<PermissionId> permissionIds) {
-        doRemovePermissionRelations(roleId);
-
-        if (!permissionIds.isEmpty()) {
-            rolePermissionRelationMapper.batchInsertRolePermissionRelations(
-                    roleId,
-                    permissionIds.stream()
-                            .map(PermissionId::value)
-                            .collect(Collectors.toSet())
-            );
-        }
-    }
-
-    private void applyRoleMenuRelations(long roleId, Set<ResourceId> resourceIds) {
-        doRemoveMenuRelations(roleId);
-
-        if (!resourceIds.isEmpty()) {
-            roleMenuRelationMapper.batchInsertRoleMenuRelations(
-                    roleId,
-                    resourceIds.stream()
-                            .map(ResourceId::value)
-                            .collect(Collectors.toSet())
-            );
-        }
-    }
-
-    private List<Role> assembleCompleteRole(List<RolePO> rolePOs) {
-        if (rolePOs == null || rolePOs.isEmpty())
-            return Collections.emptyList();
-
-        List<Role> roles = new ArrayList<>(rolePOs.size());
-        for (RolePO rolePO : rolePOs) {
-            Set<Long> permissionIds = rolePermissionRelationMapper.selectPermissionIdsByRoleId(rolePO.getId());
-            Set<Long> menuIds = roleMenuRelationMapper.selectMenuIdsByRoleId(rolePO.getId());
-
-            roles.add(RoleAssembler.toDomain(rolePO, permissionIds, menuIds));
-        }
-        return roles;
+    private List<Role> assembleCompleteRole(List<RolePO> records) {
+        var granted = history.load(ROLE_PERMISSION, records.stream().map(RolePO::getId).toList());
+        return records.stream().map(po -> RoleAssembler.toDomain(po,
+                granted.getOrDefault(po.getId(), Set.of()), Set.of())).toList();
     }
 }

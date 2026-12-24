@@ -1,5 +1,7 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.domain.policy.ManagementScope;
+import java.util.Map;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -38,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class UserAppService {
 
+	private final ManagementAccess access;
 	private final UserRepository userRepository;
 	private final RoleRepository roleRepository;
 	private final PasswordEncryptor passwordEncryptor;
@@ -46,7 +49,8 @@ public class UserAppService {
 	public UserAppService(UserRepository userRepository,
 						  RoleRepository roleRepository,
 						  PasswordEncryptor passwordEncryptor,
-						  UserSessionRevoker userSessionRevoker) {
+						  UserSessionRevoker userSessionRevoker, ManagementAccess access) {
+		this.access = access;
 		this.userRepository = userRepository;
 		this.roleRepository = roleRepository;
 		this.passwordEncryptor = passwordEncryptor;
@@ -57,20 +61,26 @@ public class UserAppService {
 	public PageData<UserRecordDTO> retrieveUsers(RetrieveUserQuery query) {
 		PageData<User> page = userRepository.findPage(
 				query.keyword(), query.status(), query.page(), query.size());
+		ManagementScope scope = access.current();
+		var roles = roleIndex();
 		List<UserRecordDTO> records = page.records()
 				.stream()
-				.map(user -> toRecord(user, user.getUserId().value()))
+				.map(user -> toRecord(user, user.getUserId().value(), scope, roles))
 				.toList();
 		return new PageData<>(records, page.page(), page.size(), page.total());
 	}
 
 	@Transactional(readOnly = true)
 	public UserRecordDTO retrieveUser(long userId) {
-		return toRecord(findUser(userId), userId);
+		return toRecord(findUser(userId), userId, access.current(), roleIndex());
 	}
 
 	@Transactional
 	public UserRecordDTO createUser(CreateUserCommand command) {
+		ManagementScope scope = access.write("system:user:create");
+		var roles = roleIndex();
+		Set<RoleId> requested = roleIdsOf(command.roleIds());
+		scope.checkRoles(UserId.of(0), Set.of(), requested, roles.values());
 		Account account = Account.of(command.account());
 		// 原始密码合法性由领域策略校验(长度/字符组合); 账号唯一性由数据库唯一索引保证.
 		RawPasswordValidatePolicy.defaultPolicy().validate(command.password());
@@ -81,35 +91,43 @@ public class UserAppService {
 				account,
 				Password.of(passwordEncryptor.encode(command.password())),
 				emailOf(command.email()),
-				roleIdsOf(command.roleIds()),
+				requested,
 				UserStatus.NORMAL,
 				LocalDateTime.now());
 		user.changeContact(command.contact());
 		user.changeAddress(command.address());
 
 		UserId userId = userRepository.save(user);
-		return toRecord(user, userId.value());
+		return toRecord(user, userId.value(), scope, roles);
 	}
 
 	@Transactional
 	public UserRecordDTO updateUser(long userId, UpdateUserCommand command) {
-		User user = findUser(userId);
+		ManagementScope scope = access.write("system:user:update");
+		var roles = roleIndex();
+		User user = managed(userId, scope, roles);
+		Set<RoleId> requested = command.roleIds() == null ? Set.copyOf(user.getRoleIds()) : roleIdsOf(command.roleIds());
+		scope.checkRoles(user.getUserId(), user.getRoleIds(), requested, roles.values());
+		protectAdministrator(user, requested, roles);
 		user.changeNickname(command.nickname());
 		user.changeEmail(emailOf(command.email()));
 		user.changeContact(command.contact());
 		user.changeAddress(command.address());
-		synchronizeRoles(user, roleIdsOf(command.roleIds()));
+		synchronizeRoles(user, requested);
 
 		userRepository.save(user);
-		return toRecord(user, userId);
+		return toRecord(user, userId, scope, roles);
 	}
 
 	@Transactional
 	public void changeStatus(long userId, ChangeUserStatusCommand command) {
-		User user = findUser(userId);
+		ManagementScope scope = access.write("system:user:status");
+		var roles = roleIndex();
+		User user = managed(userId, scope, roles);
 		if (command.status() == UserStatus.NORMAL.getStatus()) {
 			user.normal();
 		} else if (command.status() == UserStatus.FROZEN.getStatus()) {
+			protectAdministrator(user, Set.of(), roles);
 			user.frozen();
 		} else {
 			throw new BizException(BizCode.BAD_REQUEST, "不支持的用户状态");
@@ -117,15 +135,42 @@ public class UserAppService {
 		userRepository.save(user);
 
 		if (user.getStatus() == UserStatus.FROZEN) {
-			// 冻结用户后立即吊销其登录会话.
+			// 提交成功后吊销会话，回滚不会影响用户。
 			userSessionRevoker.revoke(userId);
 		}
 	}
 
 	@Transactional
 	public void deleteUser(long userId) {
-		userRepository.remove(findUser(userId));
+		ManagementScope scope = access.write("system:user:delete");
+		var roles = roleIndex();
+		User user = managed(userId, scope, roles);
+		protectAdministrator(user, Set.of(), roles);
+		userRepository.remove(user);
 		userSessionRevoker.revoke(userId);
+	}
+
+	private Map<RoleId, Role> roleIndex() {
+		return roleRepository.findAll().stream().collect(Collectors.toMap(Role::getRoleId, role -> role));
+	}
+
+	private static boolean manageable(User user, ManagementScope scope, Map<RoleId, Role> roles) {
+		return user.getRoleIds().stream().allMatch(id -> roles.containsKey(id) && scope.manages(roles.get(id)));
+	}
+
+	private User managed(long id, ManagementScope scope, Map<RoleId, Role> roles) {
+		User user = findUser(id);
+		ManagementScope.require(manageable(user, scope, roles), "用户超出管理范围");
+		return user;
+	}
+
+	private void protectAdministrator(User user, Set<RoleId> retained, Map<RoleId, Role> roles) {
+		for (RoleId id : user.getRoleIds()) {
+			if (user.isNormal() && roles.get(id).isSystemAdmin() && !retained.contains(id)
+					&& !userRepository.hasOtherActiveMember(id, user.getUserId())) {
+				throw new IllegalArgumentException("必须保留至少一名启用的系统管理员");
+			}
+		}
 	}
 
 	private User findUser(long userId) {
@@ -143,13 +188,12 @@ public class UserAppService {
 				.forEach(user::removeRole);
 	}
 
-	private UserRecordDTO toRecord(User user, long userId) {
+	private UserRecordDTO toRecord(User user, long userId, ManagementScope scope, Map<RoleId, Role> roles) {
 		Set<Long> roleIds = user.getRoleIds()
 				.stream()
 				.map(RoleId::value)
 				.collect(Collectors.toSet());
-		Set<String> roleNames = roleRepository.findByIds(user.getRoleIds())
-				.stream()
+		Set<String> roleNames = user.getRoleIds().stream().map(roles::get).filter(java.util.Objects::nonNull)
 				.map(Role::getName)
 				.collect(Collectors.toSet());
 
@@ -164,6 +208,7 @@ public class UserAppService {
 				user.getStatus().getStatus(),
 				roleIds,
 				roleNames,
+				manageable(user, scope, roles),
 				user.getCreateTime(),
 				user.getUpdateTime());
 	}

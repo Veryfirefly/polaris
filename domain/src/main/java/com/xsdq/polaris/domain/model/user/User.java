@@ -185,6 +185,8 @@ public class User extends BaseEntity {
       Set<RoleId> assignRoleIds,
       UserStatus status,
       LocalDateTime createTime) {
+    if (assignRoleIds == null || assignRoleIds.isEmpty())
+      throw new IllegalArgumentException("请至少选择一个角色");
     return new User(
         userId,
         nickname,

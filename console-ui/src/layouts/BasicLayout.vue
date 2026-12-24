@@ -31,7 +31,10 @@
         @settings="openSettings"
       />
     </template>
-    <router-view />
+    <a-result v-if="$route.path === '/'" title="请从导航菜单选择外部链接">
+      <a-icon slot="icon" type="link" />
+    </a-result>
+    <router-view v-else />
   </pro-layout>
 </template>
 
@@ -56,7 +59,6 @@ export default {
   data () {
     return {
       drawerMounted: false,
-      menus: [],
       // 侧栏收起状态
       collapsed: false,
       title: defaultSettings.title,
@@ -88,8 +90,7 @@ export default {
       return this.$route.matched.filter(route => route.path && route.path !== '/' && route.meta.title)
     },
     ...mapState({
-      // 动态主路由
-      mainMenu: state => state.permission.addRouters
+      menus: state => state.permission.menus
     })
   },
   watch: {
@@ -98,8 +99,6 @@ export default {
     }
   },
   created () {
-    const routes = this.mainMenu.find(item => item.path === '/')
-    this.menus = (routes && routes.children) || []
     // 处理侧栏收起状态
     this.$watch('collapsed', () => {
       this.$store.commit(SIDEBAR_TYPE, this.collapsed)

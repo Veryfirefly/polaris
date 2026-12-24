@@ -1,6 +1,6 @@
 <template>
   <system-page title="角色管理">
-    <a-button v-if="canManage" slot="actions" type="primary" icon="plus" @click="openCreate">新建角色</a-button>
+    <a-button v-if="can('create')" slot="actions" type="primary" icon="plus" @click="openCreate">新建角色</a-button>
 
     <list-filters
       v-model="searchForm.keyword"
@@ -23,7 +23,7 @@
         slot="status"
         slot-scope="status, record"
         :active="status === 1"
-        :disabled="!canManage"
+        :disabled="!can('status') || !record.manageable || record.systemAdmin"
         subject="角色"
         warning="禁用后，拥有此角色的用户将立即失去该角色的权限。"
         @confirm="handleStatusChange(record, $event)"
@@ -32,11 +32,13 @@
       <record-actions
         slot="action"
         slot-scope="text, record"
+        :allow-edit="can('update') && !!record.manageable"
+        :allow-delete="can('delete') && !!record.manageable && !record.systemAdmin"
         delete-title="确认删除该角色？"
         @edit="openEdit(record)"
         @delete="handleDelete(record)"
       >
-        <button type="button" @click="assignPermissions(record)">分配权限</button>
+        <button v-if="canAssign && (!record.systemAdmin || $store.getters.userInfo.systemAdmin)" type="button" @click="assignPermissions(record)">分配权限</button>
       </record-actions>
     </a-table>
 
@@ -107,19 +109,22 @@ export default {
         { title: '状态', dataIndex: 'status', width: 95, scopedSlots: { customRender: 'status' } },
         { title: '创建时间', dataIndex: 'createTime', width: 191, className: 'record-detail', customRender: formatTime }
       ]
-      if (this.canManage) {
+      if (this.can('update') || this.can('delete') || this.canAssign) {
         columns.push({ title: '操作', width: 229, scopedSlots: { customRender: 'action' } })
       }
       return columns
     },
-    canManage () {
-      return this.$store.getters.roles.includes('system:role:manage')
+    canAssign () {
+      return this.$store.getters.roles.includes('system:permission:assign')
     }
   },
   mounted () {
     this.loadData()
   },
   methods: {
+    can (action) {
+      return this.$store.getters.roles.includes('system:role:' + action)
+    },
     loadData () {
       this.loading = true
       const { current, pageSize } = this.pagination
@@ -173,11 +178,10 @@ export default {
         }
         this.modal.submitting = true
         const request = this.modal.mode === 'create'
-          ? createRole({ name: values.name, entity: values.entity, description: values.description, permissionIds: [] })
+          ? createRole({ name: values.name, entity: values.entity, description: values.description })
           : updateRole(this.modal.record.roleId, {
             name: values.name,
-            description: values.description,
-            permissionIds: this.modal.record.permissionIds || []
+            description: values.description
           })
 
         request.then(() => {

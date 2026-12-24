@@ -1,5 +1,6 @@
 package com.xsdq.polaris.infrastructure.repository.cache;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -39,6 +40,7 @@ public class CachingPermissionRepository implements PermissionRepository {
 
 	@Override
 	public Optional<Permission> findById(PermissionId id) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findById(id);
 		Optional<Permission> cached = permissionCache.find(id.value());
 		if (cached.isPresent()) {
 			return cached;
@@ -52,6 +54,7 @@ public class CachingPermissionRepository implements PermissionRepository {
 
 	@Override
 	public Optional<Permission> findByCode(PermissionEntity code) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findByCode(code);
 		Optional<Permission> cached = permissionCache.findByCode(code);
 		if (cached.isPresent()) {
 			return cached;
@@ -64,6 +67,7 @@ public class CachingPermissionRepository implements PermissionRepository {
 
 	@Override
 	public List<Permission> findByIds(Collection<PermissionId> ids) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findByIds(ids);
 		List<Long> idValues = ids.stream()
 				.map(PermissionId::value)
 				.toList();
@@ -87,20 +91,22 @@ public class CachingPermissionRepository implements PermissionRepository {
 
 	@Override
 	public List<Permission> findAll() {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findAll();
 		return permissionCache.findAll()
 				.orElseGet(this::cacheAll);
 	}
 
 	@Override
-	public void save(Permission permission) {
-		delegate.save(permission);
-		permissionCache.evict(permission.getId().value());
+	public PermissionId save(Permission permission) {
+		PermissionId id = delegate.save(permission);
+		AfterCommit.run(() -> permissionCache.evict(id.value()));
+		return id;
 	}
 
 	@Override
 	public void remove(Permission permission) {
 		delegate.remove(permission);
-		permissionCache.evict(permission.getId().value());
+		AfterCommit.run(() -> permissionCache.evict(permission.getId().value()));
 	}
 
 	private Permission cache(Permission permission) {

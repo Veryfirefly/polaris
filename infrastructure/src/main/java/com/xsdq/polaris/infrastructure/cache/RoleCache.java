@@ -89,6 +89,7 @@ public class RoleCache {
     fields.put("name", role.getName());
     fields.put("entity", role.getEntity().entity());
     fields.put("description", role.getDescription());
+    fields.put("systemAdmin", role.isSystemAdmin());
     fields.put("status", role.getStatus().getValue());
     fields.put(
         "permissionIds",
@@ -110,7 +111,8 @@ public class RoleCache {
         toPermissionIds(fields.get("permissionIds")),
         toResourceIds(fields.get("menuIds")),
         LocalDateTime.parse((String) fields.get("createTime")),
-        LocalDateTime.parse((String) fields.get("updateTime")));
+        LocalDateTime.parse((String) fields.get("updateTime")),
+        Boolean.TRUE.equals(fields.get("systemAdmin")));
   }
 
   private static Set<PermissionId> toPermissionIds(Serializable permissionIds) {

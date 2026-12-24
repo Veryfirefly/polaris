@@ -7,6 +7,7 @@
  */
 // eslint-disable-next-line
 import * as loginService from '@/api/login'
+import { internalRoutes, isExternalLink } from './navigation'
 // eslint-disable-next-line
 import { BasicLayout, BlankLayout, PageView, RouteView } from '@/layouts'
 
@@ -60,6 +61,7 @@ const constantRouterComponents = {
   'NotificationSettings': () => import('@/views/account/settings/Notification'),
 
   // system management
+  'system/menu/index': () => import('@/views/system/menu/index'),
   'system/user/index': () => import('@/views/system/user/index'),
   'system/role/index': () => import('@/views/system/role/index'),
   'system/permission/index': () => import('@/views/system/permission/index')
@@ -74,15 +76,13 @@ const rootRouter = {
   path: '/',
   name: 'index',
   component: BasicLayout,
-  meta: { title: 'menu.home' },
-  redirect: '',
-  children: []
+  meta: { title: 'menu.home' }
 }
 
 /**
  * 动态生成菜单
  *
- * @returns {Promise<Router>}
+ * @returns {Promise<{routers: Array, menus: Array}>}
  */
 export const generatorDynamicRouter = () => {
   return new Promise((resolve, reject) => {
@@ -92,12 +92,15 @@ export const generatorDynamicRouter = () => {
         return
       }
 
-      const routers = generator(buildMenuTree(menus))
-
-      rootRouter.children = routers
-      rootRouter.redirect = (routers && routers[0]) ? (routers[0].redirect || routers[0].path) : ''
-
-      resolve([rootRouter, notFoundRouter])
+      const sidebar = generator(buildMenuTree(menus))
+      if (!sidebar.length) {
+        reject(new Error('当前账号没有可访问的菜单，请联系管理员'))
+        return
+      }
+      const children = internalRoutes(sidebar)
+      const first = children.find(item => !item.hidden) || children[0]
+      const root = { ...rootRouter, children, redirect: first && (first.redirect || first.path) }
+      resolve({ routers: [root, notFoundRouter], menus: sidebar })
     }).catch(err => {
       reject(err)
     })
@@ -151,11 +154,12 @@ export const generator = (routerMap) => {
         icon: item.icon || undefined,
         keepAlive: !!item.cacheable,
         hiddenHeaderContent: !!item.hiddenHeader,
-        target: item.target || undefined
+        target: isExternalLink(item.path) ? '_blank' : undefined
       }
     }
 
-    if (item.component === null || item.component === '') {
+    if (currentRouter.meta.target) return currentRouter
+    if (!item.component) {
       currentRouter.component = RouteView
     } else {
       currentRouter.component = constantRouterComponents[item.component] || (() => import(`@/views/${item.component}`))

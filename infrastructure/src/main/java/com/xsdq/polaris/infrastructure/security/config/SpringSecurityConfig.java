@@ -107,6 +107,8 @@ public class SpringSecurityConfig {
                 registry
                     .requestMatchers(securityProps.whitelistUrls())
                     .permitAll()
+                    .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/user", "/api/auth/menus")
+                    .authenticated()
                     .anyRequest()
                     .access(authorizationManager))
         .exceptionHandling(

@@ -33,9 +33,12 @@ CREATE TABLE IF NOT EXISTS users
     create_time TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_by   BIGINT      DEFAULT NULL COMMENT '由谁更改的用户',
     update_time TIMESTAMP            DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_account (account),
-    UNIQUE KEY uk_email (email),
+    UNIQUE KEY uk_account (account, active_key),
+    UNIQUE KEY uk_email (email, active_key),
     KEY union_key(account, nickname, create_time)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci;
 
@@ -51,20 +54,25 @@ CREATE TABLE IF NOT EXISTS roles
     create_time TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_by   BIGINT        DEFAULT NULL COMMENT '由谁更改的角色',
     update_time TIMESTAMP              DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    system_admin TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    admin_key TINYINT GENERATED ALWAYS AS (IF(system_admin = 1 AND deleted_at IS NULL, 1, NULL)) STORED,
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_tenant_role (tenant_id, entity),
-    UNIQUE KEY uk_entity (entity)
+    UNIQUE KEY uk_entity (entity, active_key),
+    UNIQUE KEY uk_system_admin (admin_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '角色表';
 
 CREATE TABLE IF NOT EXISTS menus
 (
-    id              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '角色id',
+    id              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '资源id',
     parent_id       BIGINT                 DEFAULT 0 COMMENT '父级菜单id, 0为顶级菜单',
     name            VARBINARY(64) DEFAULT NULL COMMENT '前端路由菜单唯一标识符, 若component未设置, 则会通过name获取前端组件',
     path            VARCHAR(128)           DEFAULT NULL COMMENT '前端路径',
     component       VARCHAR(128)           DEFAULT NULL COMMENT '菜单组件',
     redirect        VARCHAR(128)           DEFAULT NULL COMMENT '跳转路径',
-    type            TINYINT                DEFAULT 0 NOT NULL COMMENT '菜单类型 0: 目录, 1: 菜单, 2: 按钮',
+    type            TINYINT                DEFAULT 0 NOT NULL COMMENT '菜单类型 0: 目录, 1: 菜单, 2: 接口',
     sort            INT                    DEFAULT 0 COMMENT '菜单排序',
     icon_path       VARCHAR(128)           DEFAULT NULL COMMENT '菜单图标路径',
     title           VARCHAR(64)            DEFAULT NULL COMMENT '菜单名称',
@@ -74,13 +82,19 @@ CREATE TABLE IF NOT EXISTS menus
     hide_children_in_menu TINYINT          DEFAULT 0 CHECK ( hide_children_in_menu IN (0, 1) ) COMMENT '强制菜单显示为Item而不是SubItem(配合 meta.hidden), 0: 否, 1: 是',
     url             VARCHAR(128)           DEFAULT NULL COMMENT '接口路径',
     method          VARCHAR(8)             DEFAULT NULL COMMENT 'http请求方法, 与url共同组成支持restful请求',
-    permission_id   BIGINT                 DEFAULT NULL COMMENT '只有backend api菜单才会与权限关联',
+    permission_id   BIGINT                 DEFAULT NULL COMMENT '接口或外链菜单直接关联的权限',
     target          VARCHAR(16)            DEFAULT NULL COMMENT 'html a标签target参数',
     remark          VARCHAR(128)           DEFAULT NULL COMMENT '备注',
     create_time     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time     TIMESTAMP              DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    builtin TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_name (name)
+    UNIQUE KEY uk_name (name, active_key),
+    UNIQUE KEY uk_route (path, active_key),
+    UNIQUE KEY uk_endpoint (method, url, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '菜单表';
 
 CREATE TABLE IF NOT EXISTS permissions
@@ -92,8 +106,12 @@ CREATE TABLE IF NOT EXISTS permissions
     description VARBINARY(128)         DEFAULT '' COMMENT '权限功能描述',
     create_time TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time TIMESTAMP              DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    builtin TINYINT NOT NULL DEFAULT 0,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_code (code)
+    UNIQUE KEY uk_code (code, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '权限表';
 
 CREATE TABLE IF NOT EXISTS tenant_menu_config
@@ -110,7 +128,13 @@ CREATE TABLE IF NOT EXISTS user_role_relations
     role_id     BIGINT    NOT NULL COMMENT '角色id',
     create_by   BIGINT    DEFAULT NULL COMMENT '由谁创建的关联',
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (user_id, role_id)
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_active (user_id, role_id, active_key),
+    KEY idx_reverse (role_id, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '用户角色表关联';
 
 CREATE TABLE IF NOT EXISTS role_menu_relations
@@ -119,7 +143,13 @@ CREATE TABLE IF NOT EXISTS role_menu_relations
     menu_id     BIGINT    NOT NULL COMMENT '菜单id',
     create_by   BIGINT    DEFAULT NULL COMMENT '由谁创建的关联',
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (role_id, menu_id)
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_active (role_id, menu_id, active_key),
+    KEY idx_reverse (menu_id, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色菜单表关联';
 
 CREATE TABLE IF NOT EXISTS role_permission_relations
@@ -128,8 +158,30 @@ CREATE TABLE IF NOT EXISTS role_permission_relations
     permission_id BIGINT    NOT NULL COMMENT '权限id',
     create_by     BIGINT    DEFAULT NULL COMMENT '由谁创建的关联',
     create_time   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (role_id, permission_id)
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_active (role_id, permission_id, active_key),
+    KEY idx_reverse (permission_id, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色权限表关联';
+
+CREATE TABLE IF NOT EXISTS permission_dependencies
+(
+    permission_id BIGINT NOT NULL,
+    required_id BIGINT NOT NULL,
+    create_by BIGINT DEFAULT NULL,
+    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    deleted_at DATETIME(6) DEFAULT NULL COMMENT '逻辑删除时间',
+    deleted_by BIGINT DEFAULT NULL COMMENT '删除人',
+    active_key TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_active (permission_id, required_id, active_key),
+    KEY idx_reverse (required_id, active_key),
+    CHECK (permission_id <> required_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '权限依赖历史';
 
 CREATE TABLE IF NOT EXISTS operation_log
 (

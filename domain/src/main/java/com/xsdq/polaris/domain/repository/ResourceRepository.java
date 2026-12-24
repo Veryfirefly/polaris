@@ -48,7 +48,7 @@ public interface ResourceRepository {
 	default List<FrontendResource> findAllFrontendResourcesByIds(Collection<ResourceId> resourceIds) {
 		return findAllByIds(resourceIds)
 				.stream()
-				.filter(Resource::isBackendMenu)
+				.filter(Resource::isFrontendMenu)
 				.map(FrontendResource::toFrontendResource)
 				.toList();
 	}

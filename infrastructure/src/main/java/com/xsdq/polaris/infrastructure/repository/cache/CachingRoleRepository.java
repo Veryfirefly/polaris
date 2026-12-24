@@ -1,5 +1,6 @@
 package com.xsdq.polaris.infrastructure.repository.cache;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -40,6 +41,7 @@ public class CachingRoleRepository implements RoleRepository {
 
 	@Override
 	public Optional<Role> findById(RoleId id) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findById(id);
 		Optional<Role> cached = roleCache.find(id.value());
 		if (cached.isPresent()) {
 			return cached;
@@ -67,6 +69,7 @@ public class CachingRoleRepository implements RoleRepository {
 
 	@Override
 	public List<Role> findByIds(Collection<RoleId> ids) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findByIds(ids);
 		List<Long> idValues = ids.stream()
 				.map(RoleId::value)
 				.toList();
@@ -91,14 +94,14 @@ public class CachingRoleRepository implements RoleRepository {
 	@Override
 	public RoleId save(Role role) {
 		RoleId roleId = delegate.save(role);
-		roleCache.evict(roleId.value());
+		AfterCommit.run(() -> roleCache.evict(roleId.value()));
 		return roleId;
 	}
 
 	@Override
 	public void remove(Role role) {
 		delegate.remove(role);
-		roleCache.evict(role.getRoleId().value());
+		AfterCommit.run(() -> roleCache.evict(role.getRoleId().value()));
 	}
 
 	private Role cache(Role role) {

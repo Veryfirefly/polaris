@@ -60,6 +60,11 @@ public class PolarisExceptionAdvice {
     };
   }
 
+  @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
+  public ResponseEntity<Response<Void>> duplicateKey() {
+    return ResponseEntity.badRequest().body(Response.error(BizCode.BAD_REQUEST, "有效记录中已存在相同标识或路径"));
+  }
+
   @ExceptionHandler(IllegalArgumentException.class)
   public ResponseEntity<Response<Void>> illegalArgumentException(IllegalArgumentException exception) {
     log.info("Illegal argument: {}", exception.getMessage());

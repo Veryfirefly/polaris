@@ -1,6 +1,11 @@
 package com.xsdq.polaris.infrastructure.config;
 
 import com.xsdq.polaris.application.security.PasswordEncryptor;
+import com.xsdq.polaris.application.security.ApiPatternPolicy;
+import com.xsdq.polaris.application.security.OperatorContext;
+import com.xsdq.polaris.application.service.ManagementAccess;
+import com.xsdq.polaris.application.service.MenuManagementService;
+import com.xsdq.polaris.application.service.PermissionManagementService;
 import com.xsdq.polaris.application.security.UserSessionRevoker;
 import com.xsdq.polaris.application.service.AuthAppService;
 import com.xsdq.polaris.application.service.AuthorizationAppService;
@@ -57,13 +62,13 @@ public class ApplicationServiceConfiguration {
 			UserRepository userRepository,
 			RoleRepository roleRepository,
 			PasswordEncryptor passwordEncryptor,
-			UserSessionRevoker userSessionRevoker) {
-		return new UserAppService(userRepository, roleRepository, passwordEncryptor, userSessionRevoker);
+			UserSessionRevoker userSessionRevoker, ManagementAccess access) {
+		return new UserAppService(userRepository, roleRepository, passwordEncryptor, userSessionRevoker, access);
 	}
 
 	@Bean
-	public RoleAppService roleAppService(RoleRepository roleRepository) {
-		return new RoleAppService(roleRepository);
+	public RoleAppService roleAppService(RoleRepository roleRepository, ManagementAccess access, PermissionRepository permissions) {
+		return new RoleAppService(roleRepository, access, permissions);
 	}
 
 	@Bean
@@ -74,13 +79,31 @@ public class ApplicationServiceConfiguration {
 
 	@Bean
 	public MenuAppService menuAppService(
-			RoleRepository roleRepository, ResourceRepository resourceRepository) {
-		return new MenuAppService(roleRepository, resourceRepository);
+			RolePermissionDomainService permissions, ResourceRepository resources) {
+		return new MenuAppService(permissions, resources);
 	}
 
 	@Bean
 	public AuthorizationAppService authorizationAppService(
 			ResourceRepository resourceRepository, PermissionRepository permissionRepository) {
 		return new AuthorizationAppService(resourceRepository, permissionRepository);
+	}
+
+	@Bean
+	public ManagementAccess managementAccess(OperatorContext operator, UserRepository users,
+			RoleRepository roles, PermissionRepository permissions) {
+		return new ManagementAccess(operator, users, roles, permissions);
+	}
+
+	@Bean
+	public PermissionManagementService permissionManagementService(PermissionRepository permissions,
+			ResourceRepository resources, RoleRepository roles, ManagementAccess access) {
+		return new PermissionManagementService(permissions, resources, roles, access);
+	}
+
+	@Bean
+	public MenuManagementService menuManagementService(ResourceRepository resources,
+			PermissionRepository permissions, ManagementAccess access, ApiPatternPolicy patterns) {
+		return new MenuManagementService(resources, permissions, access, patterns);
 	}
 }

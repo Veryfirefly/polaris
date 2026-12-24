@@ -1,6 +1,6 @@
 <template>
   <system-page title="用户管理">
-    <a-button v-if="canManage" slot="actions" type="primary" icon="plus" @click="openCreate">新建用户</a-button>
+    <a-button v-if="can('create')" slot="actions" type="primary" icon="plus" @click="openCreate">新建用户</a-button>
 
     <list-filters
       v-model="searchForm.keyword"
@@ -33,7 +33,7 @@
         slot="status"
         slot-scope="status, record"
         :active="status === 1"
-        :disabled="!canManage || isSelf(record)"
+        :disabled="!can('status') || !record.manageable || isSelf(record)"
         subject="用户"
         active-text="正常"
         inactive-text="冻结"
@@ -44,8 +44,9 @@
       <record-actions
         slot="action"
         slot-scope="text, record"
+        :allow-edit="can('update') && !!record.manageable"
         delete-title="确认删除该用户？"
-        :allow-delete="!isSelf(record)"
+        :allow-delete="can('delete') && !!record.manageable && !isSelf(record)"
         @edit="openEdit(record)"
         @delete="handleDelete(record)"
       />
@@ -89,8 +90,8 @@
           <a-input placeholder="请输入联系地址" v-decorator="['address']" />
         </a-form-item>
         <a-form-item label="角色">
-          <a-select mode="multiple" placeholder="请选择角色" v-decorator="['roleIds']">
-            <a-select-option v-for="role in allRoles" :key="role.roleId" :value="role.roleId">
+          <a-select mode="multiple" :disabled="ownRolesLocked" placeholder="请选择角色" v-decorator="['roleIds', { rules: [{ required: true, type: 'array', min: 1, message: '请选择角色' }] }]">
+            <a-select-option v-for="role in allRoles" :key="role.roleId" :disabled="!role.assignable" :value="role.roleId">
               {{ role.name }}
             </a-select-option>
           </a-select>
@@ -127,20 +128,21 @@ export default {
     columns () {
       const columns = [
         { title: '账号', dataIndex: 'account', width: 136 },
-        { title: '昵称', dataIndex: 'nickname', width: 90 },
+        { title: '昵称', dataIndex: 'nickname', width: 136, ellipsis: true },
         { title: '角色', dataIndex: 'roleNames', scopedSlots: { customRender: 'roleNames' } },
         { title: '邮箱', dataIndex: 'email', width: 188, className: 'record-detail' },
         { title: '手机号', dataIndex: 'contact', width: 136, className: 'record-detail' },
         { title: '状态', dataIndex: 'status', width: 94, scopedSlots: { customRender: 'status' } },
         { title: '创建时间', dataIndex: 'createTime', width: 199, className: 'record-detail', customRender: formatTime }
       ]
-      if (this.canManage) {
+      if (this.can('update') || this.can('delete')) {
         columns.push({ title: '操作', width: 122, scopedSlots: { customRender: 'action' } })
       }
       return columns
     },
-    canManage () {
-      return this.$store.getters.roles.includes('system:user:manage')
+
+    ownRolesLocked () {
+      return this.modal.record && this.isSelf(this.modal.record) && !this.$store.getters.userInfo.systemAdmin
     },
     currentUserId () {
       const userInfo = this.$store.getters.userInfo || {}
@@ -149,9 +151,12 @@ export default {
   },
   mounted () {
     this.loadData()
-    this.loadRoles()
+    if (this.can('create') || this.can('update')) this.loadRoles()
   },
   methods: {
+    can (action) {
+      return this.$store.getters.roles.includes('system:user:' + action)
+    },
     loadData () {
       this.loading = true
       const { current, pageSize } = this.pagination
@@ -172,7 +177,7 @@ export default {
     loadRoles () {
       listAllRoles().then(data => {
         this.allRoles = data
-      }).catch(() => {})
+      }).catch(error => this.$message.error(error.message))
     },
     handleSearch () {
       this.pagination.current = 1
@@ -218,7 +223,7 @@ export default {
           email: values.email,
           contact: values.contact,
           address: values.address,
-          roleIds: values.roleIds || []
+          roleIds: this.ownRolesLocked ? this.modal.record.roleIds : values.roleIds || []
         }
         const request = this.modal.mode === 'create'
           ? createUser({ account: values.account, password: values.password, ...profile })

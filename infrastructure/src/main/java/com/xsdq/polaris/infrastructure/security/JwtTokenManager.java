@@ -9,7 +9,11 @@ import java.util.Set;
 import javax.crypto.SecretKey;
 
 import com.xsdq.polaris.application.dto.PermissionDTO;
-import com.xsdq.polaris.application.query.RetrievePermissionQuery;
+import com.xsdq.polaris.application.dto.RoleDTO;
+import com.xsdq.polaris.domain.model.user.User;
+import com.xsdq.polaris.domain.model.user.UserId;
+import com.xsdq.polaris.domain.repository.UserRepository;
+import java.util.stream.Collectors;
 import com.xsdq.polaris.application.service.PermissionAppService;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import com.xsdq.polaris.infrastructure.security.autoconfigure.PolarisSecurityProperties;
@@ -34,6 +38,7 @@ public class JwtTokenManager implements TokenManager {
   private final Duration timeToLive;
   private final Duration timeToRefresh;
   private final UserDetailsCache userDetailsCache;
+  private final UserRepository users;
   private final PermissionAppService permissionAppService;
 
   // polaris:users:{userId} -> userDetails
@@ -43,7 +48,8 @@ public class JwtTokenManager implements TokenManager {
 
   public JwtTokenManager(PolarisSecurityProperties securityProps,
                          UserDetailsCache userDetailsCache,
-                         PermissionAppService permissionAppService) {
+                         PermissionAppService permissionAppService, UserRepository users) {
+    this.users = users;
     this.timeToLive = securityProps.getToken().getTimeToLive();
     this.timeToRefresh = securityProps.getToken().getTimeToRefresh();
     this.secretKey = securityProps.getToken().signingKey();
@@ -93,10 +99,14 @@ public class JwtTokenManager implements TokenManager {
       }
     }
 
-    // 权限不缓存在会话里, 每次请求都从角色/权限缓存重新解析:
-    // 角色所拥有权限的变更在下一个请求立即生效(零延迟).
-    Set<PermissionDTO> permissions = permissionAppService.retrieveEffectivePermissions(
-            RetrievePermissionQuery.create(userDetails.getRoleIds()));
+    // 即使 Redis 撤销失败，也不能继续使用已冻结用户或历史角色。
+    User user = users.findById(UserId.of(userId)).filter(User::isNormal).orElse(null);
+    if (user == null) return null;
+    Set<RoleDTO> roles = permissionAppService.retrieveEffectiveRoles(user.getRoleIds());
+    userDetails.setSystemAdmin(roles.stream().anyMatch(RoleDTO::systemAdmin));
+    userDetails.setRoleIds(roles.stream().map(RoleDTO::id).collect(Collectors.toSet()));
+    Set<PermissionDTO> permissions = roles.stream().flatMap(role -> role.permissions().stream())
+        .collect(Collectors.toSet());
 
     Set<GrantedAuthority> authorities = new HashSet<>(permissions.size());
     for (PermissionDTO permissionDTO : permissions) {

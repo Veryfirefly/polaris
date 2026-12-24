@@ -2,6 +2,8 @@ package com.xsdq.polaris.infrastructure.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import static com.xsdq.polaris.infrastructure.repository.RelationHistory.Relation.DEPENDENCY;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -20,7 +22,10 @@ public class PermissionRepositoryImpl implements PermissionRepository {
 
     private final PermissionMapper permissionMapper;
 
-    public PermissionRepositoryImpl(PermissionMapper permissionMapper) {
+    private final RelationHistory history;
+
+    public PermissionRepositoryImpl(PermissionMapper permissionMapper, RelationHistory history) {
+        this.history = history;
         this.permissionMapper = permissionMapper;
     }
 
@@ -30,7 +35,7 @@ public class PermissionRepositoryImpl implements PermissionRepository {
         if (permissionPO == null)
             return Optional.empty();
 
-        return Optional.of(PermissionAssembler.toDomain(permissionPO));
+        return assemble(List.of(permissionPO)).stream().findFirst();
     }
 
     @Override
@@ -39,36 +44,37 @@ public class PermissionRepositoryImpl implements PermissionRepository {
         if (permissionPO == null)
             return Optional.empty();
 
-        return Optional.of(PermissionAssembler.toDomain(permissionPO));
+        return assemble(List.of(permissionPO)).stream().findFirst();
     }
 
     @Override
     public List<Permission> findByIds(Collection<PermissionId> ids) {
-        return permissionMapper.selectByIds(
-                    ids.stream()
-                            .map(PermissionId::value)
-                            .collect(Collectors.toSet()))
-                .stream()
-                .map(PermissionAssembler::toDomain)
-                .toList();
+        if (ids.isEmpty()) return List.of();
+        return assemble(permissionMapper.selectByIds(ids.stream().map(PermissionId::value).toList()));
     }
 
     @Override
     public List<Permission> findAll() {
-        return permissionMapper.selectList(null)
-                .stream()
-                .map(PermissionAssembler::toDomain)
-                .toList();
+        return assemble(permissionMapper.selectList(null));
+    }
+
+    private List<Permission> assemble(List<PermissionPO> records) {
+        var links = history.load(DEPENDENCY, records.stream().map(PermissionPO::getId).toList());
+        return records.stream().map(po -> PermissionAssembler.toDomain(po,
+                links.getOrDefault(po.getId(), Set.of()))).toList();
     }
 
     @Override
-    public void save(Permission permission) {
-        PermissionPO permissionPO = PermissionAssembler.toPO(permission);
-        permissionMapper.insertOrUpdate(permissionPO);
+    public PermissionId save(Permission permission) {
+        PermissionPO po = PermissionAssembler.toPO(permission);
+        permissionMapper.insertOrUpdate(po);
+        history.sync(DEPENDENCY, po.getId(), permission.dependencies().stream()
+                .map(PermissionId::value).collect(Collectors.toSet()));
+        return PermissionId.of(po.getId());
     }
 
     @Override
     public void remove(Permission permission) {
-        permissionMapper.deleteById(permission.getId().value());
+        history.archive(permissionMapper, permission.getId().value());
     }
 }

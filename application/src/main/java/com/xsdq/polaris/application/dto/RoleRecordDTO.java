@@ -24,6 +24,9 @@ public record RoleRecordDTO(
 		String description,
 		short status,
 		Set<Long> permissionIds,
+		boolean systemAdmin,
+		boolean manageable,
+		boolean assignable,
 		LocalDateTime createTime,
 		LocalDateTime updateTime) {
 }

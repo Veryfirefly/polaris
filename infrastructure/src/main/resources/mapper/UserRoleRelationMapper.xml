@@ -7,23 +7,7 @@
 	<select id="selectRoleIdsByUserId" resultType="java.lang.Long">
 		select role_id
 		from user_role_relations
-		where user_id=#{userId}
+		where deleted_at IS NULL and user_id=#{userId}
 	</select>
-
-	<delete id="deleteByUserId">
-		delete from user_role_relations where user_id=#{userId}
-	</delete>
-
-	<delete id="deleteByRoleId">
-		delete from user_role_relations where role_id=#{roleId}
-	</delete>
-
-	<insert id="batchInsertUserRoleRelations">
-		insert into user_role_relations(user_id, role_id)
-		values
-		<foreach collection="roleIds" item="roleId" separator=",">
-			(#{userId}, #{roleId})
-		</foreach>
-	</insert>
 
 </mapper>

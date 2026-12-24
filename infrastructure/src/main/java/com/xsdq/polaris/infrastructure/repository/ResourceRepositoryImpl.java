@@ -24,7 +24,10 @@ public class ResourceRepositoryImpl implements ResourceRepository {
 
 	private final MenuMapper menuMapper;
 
-	public ResourceRepositoryImpl(MenuMapper menuMapper) {
+	private final RelationHistory history;
+
+	public ResourceRepositoryImpl(MenuMapper menuMapper, RelationHistory history) {
+		this.history = history;
 		this.menuMapper = menuMapper;
 	}
 
@@ -40,6 +43,7 @@ public class ResourceRepositoryImpl implements ResourceRepository {
 	@SuppressWarnings("unchecked")
 	@Override
 	public <T extends Resource> List<T> findAllByIds(Collection<ResourceId> resourceIds) {
+		if (resourceIds.isEmpty()) return List.of();
 		return (List<T>) menuMapper.selectByIds(
 					resourceIds.stream()
 							.map(ResourceId::value)
@@ -67,6 +71,6 @@ public class ResourceRepositoryImpl implements ResourceRepository {
 
 	@Override
 	public void remove(Resource menu) {
-		menuMapper.deleteById(menu.getId().value());
+		history.archive(menuMapper, menu.getId().value());
 	}
 }

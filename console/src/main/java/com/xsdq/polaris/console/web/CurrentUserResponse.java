@@ -17,6 +17,7 @@ public record CurrentUserResponse(
 		String account,
 		String nickname,
 		String avatar,
+		boolean systemAdmin,
 		List<String> permissions) {
 
 	public static CurrentUserResponse of(PolarisUserDetails userDetails) {
@@ -25,6 +26,7 @@ public record CurrentUserResponse(
 				userDetails.getAccount(),
 				userDetails.getNickname(),
 				userDetails.getAvatar(),
+				userDetails.isSystemAdmin(),
 				userDetails.getAuthorities().stream()
 						.map(GrantedAuthority::getAuthority)
 						.toList());

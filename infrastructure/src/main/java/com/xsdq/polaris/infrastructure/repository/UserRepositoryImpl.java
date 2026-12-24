@@ -1,6 +1,7 @@
 package com.xsdq.polaris.infrastructure.repository;
 
 import java.util.List;
+import static com.xsdq.polaris.infrastructure.repository.RelationHistory.Relation.USER_ROLE;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,7 +37,11 @@ public class UserRepositoryImpl implements UserRepository {
   private final UserMapper userMapper;
   private final UserRoleRelationMapper userRoleRelationMapper;
 
-  public UserRepositoryImpl(UserMapper userMapper, UserRoleRelationMapper userRoleRelationMapper) {
+  private final RelationHistory history;
+
+  public UserRepositoryImpl(UserMapper userMapper, UserRoleRelationMapper userRoleRelationMapper,
+                            RelationHistory history) {
+    this.history = history;
     this.userMapper = userMapper;
 	this.userRoleRelationMapper = userRoleRelationMapper;
   }
@@ -88,12 +93,9 @@ public class UserRepositoryImpl implements UserRepository {
     wrapper.orderByAsc(UserPO::getId);
 
     Page<UserPO> result = userMapper.selectPage(new Page<>(page, size), wrapper);
-    List<User> users = result.getRecords()
-        .stream()
-        .map(userPO -> UserAssembler.toDomain(
-            userPO,
-            userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId())))
-        .toList();
+    var roles = history.load(USER_ROLE, result.getRecords().stream().map(UserPO::getId).toList());
+    List<User> users = result.getRecords().stream()
+        .map(po -> UserAssembler.toDomain(po, roles.getOrDefault(po.getId(), Set.of()))).toList();
 
     return new PageData<>(users, page, size, result.getTotal());
   }
@@ -114,6 +116,11 @@ public class UserRepositoryImpl implements UserRepository {
   }
 
   @Override
+  public boolean hasOtherActiveMember(RoleId roleId, UserId excluded) {
+    return userMapper.hasOtherActiveMember(roleId.value(), excluded.value());
+  }
+
+  @Override
   public UserId save(User user) {
     UserPO userPO = UserAssembler.toPO(user);
     try {
@@ -124,25 +131,13 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     long userId = userPO.getId();
-    userRoleRelationMapper.deleteByUserId(userId);
-
-    Set<RoleId> roleIds = user.getRoleIds();
-    if (!roleIds.isEmpty()) {
-      userRoleRelationMapper.batchInsertUserRoleRelations(
-              userId,
-              roleIds.stream()
-                      .map(RoleId::value)
-                      .collect(Collectors.toSet())
-      );
-    }
-
+    history.sync(USER_ROLE, userId, user.getRoleIds().stream().map(RoleId::value).collect(Collectors.toSet()));
     return UserId.of(userId);
   }
 
   @Override
   public void remove(User user) {
-    userMapper.deleteById(user.getUserId().value());
-    userRoleRelationMapper.deleteByUserId(user.getUserId().value());
+    history.sync(USER_ROLE, user.getUserId().value(), Set.of());
+    history.archive(userMapper, user.getUserId().value());
   }
-
 }

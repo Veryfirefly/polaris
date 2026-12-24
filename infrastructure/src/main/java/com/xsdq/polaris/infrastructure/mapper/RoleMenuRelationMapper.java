@@ -3,7 +3,6 @@ package com.xsdq.polaris.infrastructure.mapper;
 import java.util.Set;
 
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 
 /**
  *
@@ -14,8 +13,4 @@ import org.apache.ibatis.annotations.Param;
 public interface RoleMenuRelationMapper {
 
 	Set<Long> selectMenuIdsByRoleId(Long roleId);
-
-	int deleteByRoleId(Long roleId);
-
-	int batchInsertRoleMenuRelations(@Param("roleId") Long roleId, @Param("menuIds") Set<Long> menuIds);
 }

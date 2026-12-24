@@ -8,6 +8,7 @@
         <id column="id" property="id" jdbcType="BIGINT" />
         <result column="code" property="code" jdbcType="VARCHAR" />
         <result column="name" property="name" jdbcType="VARBINARY" />
+        <result column="builtin" property="builtin" jdbcType="TINYINT" />
         <result column="status" property="status" jdbcType="TINYINT" />
         <result column="description" property="description" jdbcType="VARBINARY" />
         <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
@@ -15,13 +16,13 @@
     </resultMap>
 
     <sql id="PermissionPOFullColumns">
-        id, code, name, status, description, create_time, update_time
+        id, code, name, status, builtin, description, create_time, update_time
     </sql>
 
     <select id="selectByCode" resultMap="PermissionPOMapping">
         select <include refid="PermissionPOFullColumns" />
         from permissions
-        where code=#{code}
+        where deleted_at IS NULL and code=#{code}
     </select>
 
 </mapper>

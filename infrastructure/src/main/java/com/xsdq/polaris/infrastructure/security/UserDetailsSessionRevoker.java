@@ -1,5 +1,6 @@
 package com.xsdq.polaris.infrastructure.security;
 
+import com.xsdq.polaris.infrastructure.repository.cache.AfterCommit;
 import com.xsdq.polaris.application.security.UserSessionRevoker;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 
@@ -19,6 +20,6 @@ public class UserDetailsSessionRevoker implements UserSessionRevoker {
 
 	@Override
 	public void revoke(long userId) {
-		userDetailsCache.evict(userId);
+		AfterCommit.run(() -> userDetailsCache.evict(userId));
 	}
 }

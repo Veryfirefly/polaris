@@ -17,11 +17,12 @@
         <result column="sort" property="sort" jdbcType="INTEGER" />
         <result column="permission_id" property="permissionId" jdbcType="BIGINT" />
         <result column="icon_path" property="iconPath" jdbcType="VARCHAR" />
+        <result column="builtin" property="builtin" jdbcType="TINYINT" />
         <result column="title" property="title" jdbcType="VARCHAR" />
         <result column="cacheable" property="cacheable" jdbcType="TINYINT" />
         <result column="hidden" property="hidden" jdbcType="TINYINT" />
-        <result column="hidden_header" property="hiddenHeader" jdbcType="TINYINT" />
-        <result column="hidden_children" property="hiddenChildrenInMenu" jdbcType="TINYINT" />
+        <result column="hide_header" property="hiddenHeader" jdbcType="TINYINT" />
+        <result column="hide_children_in_menu" property="hiddenChildrenInMenu" jdbcType="TINYINT" />
         <result column="target" property="target" jdbcType="VARCHAR" />
         <result column="remark" property="remark" jdbcType="VARCHAR" />
         <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
@@ -29,8 +30,8 @@
     </resultMap>
 
     <sql id="MenuPOFullColumns">
-        m.id, m.parent_id, m.name, m.url, m.method, m.path, m.component, m.redirect, m.type, m.order, m.permission_id,
-        m.icon_path, m.title, m.cacheable, m.hidden, m.hidden_header, m.hidden_children, m.target, m.remark,
+        m.id, m.parent_id, m.name, m.url, m.method, m.path, m.component, m.redirect, m.type, m.sort, m.permission_id,
+        m.icon_path, m.builtin, m.title, m.cacheable, m.hidden, m.hide_header, m.hide_children_in_menu, m.target, m.remark,
         m.create_time, m.update_time
     </sql>
 
