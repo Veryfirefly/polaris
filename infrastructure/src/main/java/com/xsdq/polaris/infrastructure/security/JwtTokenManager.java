@@ -1,16 +1,21 @@
 package com.xsdq.polaris.infrastructure.security;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 import javax.crypto.SecretKey;
 
 import com.xsdq.polaris.application.dto.PermissionDTO;
-import com.xsdq.polaris.application.query.RetrievePermissionQuery;
+import com.xsdq.polaris.application.dto.RoleDTO;
 import com.xsdq.polaris.application.service.PermissionAppService;
+import com.xsdq.polaris.application.service.SessionAppService;
+import com.xsdq.polaris.domain.model.user.User;
+import com.xsdq.polaris.domain.model.user.UserId;
+import com.xsdq.polaris.domain.repository.UserRepository;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import com.xsdq.polaris.infrastructure.security.autoconfigure.PolarisSecurityProperties;
 import io.jsonwebtoken.Claims;
@@ -34,16 +39,16 @@ public class JwtTokenManager implements TokenManager {
   private final Duration timeToLive;
   private final Duration timeToRefresh;
   private final UserDetailsCache userDetailsCache;
+  private final UserRepository users;
   private final PermissionAppService permissionAppService;
-
-  // polaris:users:{userId} -> userDetails
-  // polaris:users:token ->(hash) key{userId} : token
-  // polaris:roles:{roleId} -> role info
-  // polaris:permissions:{permissionId} -> permission info
+  private final SessionAppService sessions;
 
   public JwtTokenManager(PolarisSecurityProperties securityProps,
                          UserDetailsCache userDetailsCache,
-                         PermissionAppService permissionAppService) {
+                         PermissionAppService permissionAppService, UserRepository users,
+                         SessionAppService sessions) {
+    this.sessions = sessions;
+    this.users = users;
     this.timeToLive = securityProps.getToken().getTimeToLive();
     this.timeToRefresh = securityProps.getToken().getTimeToRefresh();
     this.secretKey = securityProps.getToken().signingKey();
@@ -69,34 +74,22 @@ public class JwtTokenManager implements TokenManager {
 
     Claims claims = buildJwtParser().parseSignedClaims(rawToken).getPayload();
     long userId = Long.parseLong(claims.getSubject());
-    PolarisUserDetails userDetails = userDetailsCache.find(userId);
+    Number version = claims.get("sv", Number.class);
+    if (version == null || claims.getId() == null) return null;
+    User user = users.findById(UserId.of(userId)).filter(User::isNormal).orElse(null);
+    if (user == null || user.getSessionVersion() != version.longValue()) return null;
 
-    if (userDetails == null) {
-      // 给定的token未获取到UserDetails时, 则代表登录状态已过期.
-      // 则不需要任何处理也不需要日志记录, 返回null让后续安全处理器执行.
-      return null;
-    }
-
-    if (userDetails.isExpired()) {
-      // 超过有效期的会话按未登录处理, 顺手清理缓存与token索引.
-      userDetailsCache.evict(userId);
-      return null;
-    }
-
-    if (userDetails.canRenewal(timeToRefresh)) {
-      userDetails.renewal(timeToLive);
-      long newExpireTimeMs = userDetails.getExpireTimeMs();
-      userDetailsCache.updateExpireTime(userId, newExpireTimeMs, timeToLive);
-
-      if (log.isDebugEnabled()) {
-        log.debug("用户'{}:{}'登录凭证(token)过期时间已续期至'{}'", userDetails.getAccount(), userId, Instant.ofEpochMilli(newExpireTimeMs));
-      }
-    }
-
-    // 权限不缓存在会话里, 每次请求都从角色/权限缓存重新解析:
-    // 角色所拥有权限的变更在下一个请求立即生效(零延迟).
-    Set<PermissionDTO> permissions = permissionAppService.retrieveEffectivePermissions(
-            RetrievePermissionQuery.create(userDetails.getRoleIds()));
+    PolarisUserDetails userDetails = userDetailsCache.find(userId, version.longValue());
+    if (userDetails == null || userDetails.getId() != userId
+        || userDetails.getSessionVersion() != version.longValue()
+        || !claims.getId().equals(userDetails.getSessionId())) return null;
+    userDetails.setToken(rawToken);
+    if (!renewIfNeeded(userDetails)) return null;
+    Set<RoleDTO> roles = permissionAppService.retrieveEffectiveRoles(user.getRoleIds());
+    userDetails.setSystemAdmin(roles.stream().anyMatch(RoleDTO::systemAdmin));
+    userDetails.setRoleIds(roles.stream().map(RoleDTO::id).collect(Collectors.toSet()));
+    Set<PermissionDTO> permissions = roles.stream().flatMap(role -> role.permissions().stream())
+        .collect(Collectors.toSet());
 
     Set<GrantedAuthority> authorities = new HashSet<>(permissions.size());
     for (PermissionDTO permissionDTO : permissions) {
@@ -116,20 +109,21 @@ public class JwtTokenManager implements TokenManager {
   public <T extends UserDetails> GeneratedToken createToken(T userDetails) throws JwtException {
     ensurePrincipalNotFoundIfThrowing(userDetails);
 
-    PolarisUserDetails pud = (PolarisUserDetails) userDetails;
-
+    PolarisUserDetails details = (PolarisUserDetails) userDetails;
+    long expected = details.getSessionVersion();
+    long version = Math.incrementExact(expected);
+    String sessionId = UUID.randomUUID().toString();
     String token = Jwts.builder()
-            .subject(pud.getId().toString())
-            .signWith(secretKey)
-            .compact();
+        .subject(details.getId().toString()).id(sessionId).claim("sv", version)
+        .signWith(secretKey).compact();
 
-    pud.setToken(token);
-    pud.setLoginTimeMs(System.currentTimeMillis());
-    // 初始化会话有效期, 后续每次续期都会刷新该时间.
-    pud.renewal(timeToLive);
-
-    userDetailsCache.save(pud, timeToLive);
-
+    details.setSessionId(sessionId);
+    details.setSessionVersion(version);
+    details.setLoginTimeMs(System.currentTimeMillis());
+    details.renewal(timeToLive);
+    userDetailsCache.prepare(details);
+    sessions.login(details.getId(), expected, () -> userDetailsCache.activate(details));
+    details.setToken(token);
     return new GeneratedToken(token, timeToLive.toMillis());
   }
 
@@ -137,7 +131,9 @@ public class JwtTokenManager implements TokenManager {
   public Collection<UserSessionView> listUserSessions() throws JwtException {
     return userDetailsCache.findAll()
             .stream()
+            .filter(this::isCurrent)
             .map(UserSessionView::from)
+            .distinct()
             .toList();
   }
 
@@ -146,7 +142,7 @@ public class JwtTokenManager implements TokenManager {
     ensurePrincipalNotFoundIfThrowing(userDetails);
 
     PolarisUserDetails details = (PolarisUserDetails) userDetails;
-    userDetailsCache.evict(details.getId());
+    sessions.logout(details.getId(), details.getSessionVersion());
   }
 
   @SuppressWarnings("unchecked")
@@ -154,23 +150,25 @@ public class JwtTokenManager implements TokenManager {
   public <T extends UserDetails> T renewalToken(T userDetails) throws JwtException {
     ensurePrincipalNotFoundIfThrowing(userDetails);
 
-    PolarisUserDetails pud = (PolarisUserDetails) userDetails;
-    if (pud.canRenewal(timeToRefresh)) {
-      pud.renewal(timeToLive);
-      userDetailsCache.updateExpireTime(pud.getId(), pud.getExpireTimeMs(), timeToLive);
+    PolarisUserDetails details = (PolarisUserDetails) userDetails;
+    if (!isCurrent(details) || !renewIfNeeded(details)) return null;
+    return (T) details;
+  }
 
-      if (log.isDebugEnabled()) {
-        log.debug("用户'{}:{}'登录凭证(token)过期时间已续期至'{}'", pud.getAccount(), pud.getId(), Instant.ofEpochMilli(pud.getExpireTimeMs()));
-      }
-    }
+  private boolean isCurrent(PolarisUserDetails details) {
+    return users.findById(UserId.of(details.getId())).filter(User::isNormal)
+        .filter(user -> user.getSessionVersion() == details.getSessionVersion()).isPresent();
+  }
 
-    return (T) pud;
+  private boolean renewIfNeeded(PolarisUserDetails details) {
+    if (details.isExpired()) return false;
+    if (!details.canRenewal(timeToRefresh)) return true;
+    details.renewal(timeToLive);
+    return userDetailsCache.renew(details);
   }
 
   private JwtParser buildJwtParser() {
-    return Jwts.parser()
-			  .verifyWith(secretKey)
-			  .build();
+    return Jwts.parser().verifyWith(secretKey).build();
   }
 
   private void ensurePrincipalNotFoundIfThrowing(UserDetails userDetails) {

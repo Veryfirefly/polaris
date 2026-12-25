@@ -1,5 +1,6 @@
 package com.xsdq.polaris.domain.repository;
 
+import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.common.annotation.LaterSupported;
 import com.xsdq.polaris.common.response.PageData;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
@@ -56,7 +57,12 @@ public interface UserRepository {
    * @param user 用户
    * @return 用户id
    */
+  boolean hasOtherActiveMember(RoleId roleId, UserId excluded);
+
   UserId save(User user);
 
   void remove(User user);
+
+  /** 按上一个版本做条件更新，旧请求不能撤销已被替换的会话。 */
+  boolean advanceSessionVersion(User user);
 }

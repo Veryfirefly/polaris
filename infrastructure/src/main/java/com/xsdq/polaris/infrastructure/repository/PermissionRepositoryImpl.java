@@ -2,16 +2,20 @@ package com.xsdq.polaris.infrastructure.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.xsdq.polaris.application.security.OperatorContext;
 import com.xsdq.polaris.domain.model.role.Permission;
 import com.xsdq.polaris.domain.model.role.PermissionEntity;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
+import com.xsdq.polaris.infrastructure.mapper.PermissionDependencyMapper;
 import com.xsdq.polaris.infrastructure.mapper.PermissionMapper;
 import com.xsdq.polaris.infrastructure.persistence.PermissionPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.PermissionAssembler;
+import com.xsdq.polaris.infrastructure.repository.support.RelationSynchronizer;
 
 import org.springframework.stereotype.Repository;
 
@@ -20,8 +24,14 @@ public class PermissionRepositoryImpl implements PermissionRepository {
 
     private final PermissionMapper permissionMapper;
 
-    public PermissionRepositoryImpl(PermissionMapper permissionMapper) {
+    private final RelationSynchronizer dependencies;
+    private final OperatorContext operator;
+
+    public PermissionRepositoryImpl(PermissionMapper permissionMapper, PermissionDependencyMapper dependencies,
+                                    OperatorContext operator) {
         this.permissionMapper = permissionMapper;
+        this.dependencies = new RelationSynchronizer(dependencies);
+        this.operator = operator;
     }
 
     @Override
@@ -30,7 +40,7 @@ public class PermissionRepositoryImpl implements PermissionRepository {
         if (permissionPO == null)
             return Optional.empty();
 
-        return Optional.of(PermissionAssembler.toDomain(permissionPO));
+        return assemble(List.of(permissionPO)).stream().findFirst();
     }
 
     @Override
@@ -39,36 +49,37 @@ public class PermissionRepositoryImpl implements PermissionRepository {
         if (permissionPO == null)
             return Optional.empty();
 
-        return Optional.of(PermissionAssembler.toDomain(permissionPO));
+        return assemble(List.of(permissionPO)).stream().findFirst();
     }
 
     @Override
     public List<Permission> findByIds(Collection<PermissionId> ids) {
-        return permissionMapper.selectByIds(
-                    ids.stream()
-                            .map(PermissionId::value)
-                            .collect(Collectors.toSet()))
-                .stream()
-                .map(PermissionAssembler::toDomain)
-                .toList();
+        if (ids.isEmpty()) return List.of();
+        return assemble(permissionMapper.selectByIds(ids.stream().map(PermissionId::value).toList()));
     }
 
     @Override
     public List<Permission> findAll() {
-        return permissionMapper.selectList(null)
-                .stream()
-                .map(PermissionAssembler::toDomain)
-                .toList();
+        return assemble(permissionMapper.selectList(null));
+    }
+
+    private List<Permission> assemble(List<PermissionPO> records) {
+        var links = dependencies.load(records.stream().map(PermissionPO::getId).toList());
+        return records.stream().map(po -> PermissionAssembler.toDomain(po,
+                links.getOrDefault(po.getId(), Set.of()))).toList();
     }
 
     @Override
-    public void save(Permission permission) {
-        PermissionPO permissionPO = PermissionAssembler.toPO(permission);
-        permissionMapper.insertOrUpdate(permissionPO);
+    public PermissionId save(Permission permission) {
+        PermissionPO po = PermissionAssembler.toPO(permission);
+        permissionMapper.insertOrUpdate(po);
+        dependencies.sync(po.getId(), permission.dependencies().stream()
+                .map(PermissionId::value).collect(Collectors.toSet()), operator.currentId().value());
+        return PermissionId.of(po.getId());
     }
 
     @Override
     public void remove(Permission permission) {
-        permissionMapper.deleteById(permission.getId().value());
+        permissionMapper.archiveById(permission.getId().value(), operator.currentId().value());
     }
 }

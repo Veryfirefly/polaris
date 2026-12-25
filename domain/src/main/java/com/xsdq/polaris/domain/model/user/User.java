@@ -24,6 +24,7 @@ public class User extends BaseEntity {
   private String address;
   private String avatar;
   private UserStatus status;
+  private long sessionVersion;
   private final Set<RoleId> roleIds;
 
   User(
@@ -76,6 +77,14 @@ public class User extends BaseEntity {
 
   public boolean isNormal() {
     return this.status == UserStatus.NORMAL;
+  }
+
+  public long getSessionVersion() {
+    return sessionVersion;
+  }
+
+  public void invalidateSessions() {
+    sessionVersion = Math.incrementExact(sessionVersion);
   }
 
   public void frozen() {
@@ -185,6 +194,8 @@ public class User extends BaseEntity {
       Set<RoleId> assignRoleIds,
       UserStatus status,
       LocalDateTime createTime) {
+    if (assignRoleIds == null || assignRoleIds.isEmpty())
+      throw new IllegalArgumentException("请至少选择一个角色");
     return new User(
         userId,
         nickname,
@@ -213,7 +224,25 @@ public class User extends BaseEntity {
       Set<RoleId> roleIds,
       LocalDateTime createTime,
       LocalDateTime updateTime) {
-    return new User(
+    return reconstitute(userId, nickname, account, password, email, contact, address, avatar,
+        status, roleIds, createTime, updateTime, 0);
+  }
+
+  public static User reconstitute(
+      UserId userId,
+      String nickname,
+      Account account,
+      Password password,
+      Email email,
+      String contact,
+      String address,
+      String avatar,
+      UserStatus status,
+      Set<RoleId> roleIds,
+      LocalDateTime createTime,
+      LocalDateTime updateTime,
+      long sessionVersion) {
+    User user = new User(
         userId,
         nickname,
         account,
@@ -226,5 +255,7 @@ public class User extends BaseEntity {
         roleIds,
         createTime,
         updateTime);
+    user.sessionVersion = sessionVersion;
+    return user;
   }
 }

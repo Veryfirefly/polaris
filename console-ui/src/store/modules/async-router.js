@@ -7,22 +7,19 @@ import { generatorDynamicRouter } from '@/router/generator-routers'
 const permission = {
   state: {
     routers: constantRouterMap,
-    addRouters: []
+    addRouters: [],
+    menus: []
   },
   mutations: {
-    SET_ROUTERS: (state, routers) => {
+    SET_ROUTERS: (state, { routers, menus }) => {
+      state.menus = menus
       state.addRouters = routers
       state.routers = constantRouterMap.concat(routers)
     }
   },
   actions: {
     GenerateRoutes ({ commit }) {
-      return new Promise(resolve => {
-        generatorDynamicRouter().then(routers => {
-          commit('SET_ROUTERS', routers)
-          resolve()
-        })
-      })
+      return generatorDynamicRouter().then(navigation => commit('SET_ROUTERS', navigation))
     }
   }
 }

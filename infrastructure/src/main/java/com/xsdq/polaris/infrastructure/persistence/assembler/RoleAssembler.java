@@ -23,7 +23,7 @@ public class RoleAssembler {
                         .map(ResourceId::of)
                         .collect(Collectors.toSet()),
                 rolePO.getCreateTime(),
-                rolePO.getUpdateTime());
+                rolePO.getUpdateTime(), Boolean.TRUE.equals(rolePO.getSystemAdmin()));
     }
 
     public static RolePO toPO(Role role) {

@@ -8,12 +8,12 @@ import java.util.regex.Pattern;
 public record ResourceName(String name) {
 
   @Untested
-  private static final Pattern NAME_REGEX = Pattern.compile("^[a-zA-Z]+$");
+  private static final Pattern NAME_REGEX = Pattern.compile("^[a-zA-Z][a-zA-Z0-9_-]{0,63}$");
 
   public ResourceName {
     if (name == null || name.isBlank()) throw new IllegalArgumentException("菜单名称不能为空");
     if (!NAME_REGEX.matcher(name).matches())
-      throw new IllegalArgumentException("菜单名称只能使用大写或小写的英文字母");
+      throw new IllegalArgumentException("标识须以英文字母开头，仅支持字母、数字、下划线和连字符，最多64位");
   }
 
   @Override

@@ -1,5 +1,8 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import com.xsdq.polaris.domain.model.role.Permission;
 import com.xsdq.polaris.domain.model.role.PermissionEntity;
 import com.xsdq.polaris.domain.model.role.PermissionId;
@@ -8,7 +11,7 @@ import com.xsdq.polaris.infrastructure.persistence.PermissionPO;
 
 public class PermissionAssembler {
 
-    public static Permission toDomain(PermissionPO permissionPO) {
+    public static Permission toDomain(PermissionPO permissionPO, Set<Long> dependencies) {
         return Permission.reconstitute(
                 PermissionId.of(permissionPO.getId()),
                 permissionPO.getName(),
@@ -16,10 +19,20 @@ public class PermissionAssembler {
                 permissionPO.getDescription(),
                 PermissionStatus.of(permissionPO.getStatus()),
                 permissionPO.getCreateTime(),
-                permissionPO.getUpdateTime());
+                permissionPO.getUpdateTime(),
+                dependencies.stream().map(PermissionId::of).collect(Collectors.toSet()),
+                Boolean.TRUE.equals(permissionPO.getBuiltin()));
     }
 
     public static PermissionPO toPO(Permission permission) {
-        return null;
+        PermissionPO po = new PermissionPO();
+        if (permission.getId().value() > 0) po.setId(permission.getId().value());
+        po.setName(permission.getName());
+        po.setCode(permission.getEntity().entity());
+        po.setDescription(permission.getDescription());
+        po.setStatus(permission.getStatus().getStatus());
+        po.setCreateTime(permission.getCreateTime());
+        po.setUpdateTime(permission.getUpdateTime());
+        return po;
     }
 }

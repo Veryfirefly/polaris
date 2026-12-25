@@ -134,6 +134,8 @@ public class PermissionCache {
     fields.put("name", permission.getName());
     fields.put("entity", permission.getEntity().entity());
     fields.put("description", permission.getDescription());
+    fields.put("builtin", permission.isBuiltin());
+    fields.put("dependencies", new ArrayList<>(permission.dependencies().stream().map(PermissionId::value).toList()));
     fields.put("status", permission.getStatus().getStatus());
     fields.put("createTime", permission.getCreateTime().toString());
     fields.put("updateTime", permission.getUpdateTime().toString());
@@ -148,7 +150,11 @@ public class PermissionCache {
         (String) fields.get("description"),
         PermissionStatus.of(((Number) fields.get("status")).shortValue()),
         LocalDateTime.parse((String) fields.get("createTime")),
-        LocalDateTime.parse((String) fields.get("updateTime")));
+        LocalDateTime.parse((String) fields.get("updateTime")),
+        fields.get("dependencies") instanceof Collection<?> ids
+            ? ids.stream().map(id -> PermissionId.of(((Number) id).longValue()))
+                .collect(java.util.stream.Collectors.toSet()) : java.util.Set.of(),
+        Boolean.TRUE.equals(fields.get("builtin")));
   }
 
   private static String permissionKey(long permissionId) {

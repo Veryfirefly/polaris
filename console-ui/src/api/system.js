@@ -1,6 +1,7 @@
 import request from '@/utils/request'
 
 const systemApi = {
+  menus: '/api/system/menus',
   users: '/api/system/users',
   roles: '/api/system/roles',
   permissions: '/api/system/permissions'
@@ -71,4 +72,32 @@ export function assignRolePermissions (roleId, permissionIds) {
     method: 'put',
     data: { permissionIds }
   })
+}
+
+export function listMenus () {
+  return request({ url: systemApi.menus, method: 'get' })
+}
+
+export function saveMenu (data) {
+  return saveDefinition(systemApi.menus, data)
+}
+
+export function deleteMenu (id) {
+  return request({ url: `${systemApi.menus}/${id}`, method: 'delete' })
+}
+
+export function previewPermission (data) {
+  return request({ url: `${systemApi.permissions}/${data.id}/preview`, method: 'post', data })
+}
+
+export function savePermission (data) {
+  return saveDefinition(systemApi.permissions, data)
+}
+
+export function deletePermission (id) {
+  return request({ url: `${systemApi.permissions}/${id}`, method: 'delete' })
+}
+
+function saveDefinition (base, { id, ...data }) {
+  return request({ url: id ? `${base}/${id}` : base, method: id ? 'put' : 'post', data })
 }

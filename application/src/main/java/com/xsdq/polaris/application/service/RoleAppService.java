@@ -1,5 +1,8 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.domain.policy.ManagementScope;
+import com.xsdq.polaris.domain.policy.PermissionGraph;
+import com.xsdq.polaris.domain.repository.PermissionRepository;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +24,8 @@ import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.role.RoleStatus;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
+import com.xsdq.polaris.application.transaction.WriteTransaction;
 
 /**
  * 角色管理的应用服务: 角色列表、创建、修改、状态切换、删除与权限分配.
@@ -33,63 +37,70 @@ public class RoleAppService {
 
 	private final RoleRepository roleRepository;
 
-	public RoleAppService(RoleRepository roleRepository) {
+	private final ManagementAccess access;
+	private final PermissionRepository permissions;
+
+	public RoleAppService(RoleRepository roleRepository, ManagementAccess access, PermissionRepository permissions) {
+		this.access = access;
+		this.permissions = permissions;
 		this.roleRepository = roleRepository;
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public PageData<RoleRecordDTO> retrieveRoles(RetrieveRoleQuery query) {
+		ManagementScope scope = access.current();
 		PageData<Role> page = roleRepository.findPage(query.keyword(), query.page(), query.size());
 		List<RoleRecordDTO> records = page.records()
 				.stream()
-				.map(role -> toRecord(role, role.getRoleId().value()))
+				.map(role -> toRecord(role, role.getRoleId().value(), scope))
 				.toList();
 		return new PageData<>(records, page.page(), page.size(), page.total());
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public List<RoleRecordDTO> listAllRoles() {
+		ManagementScope scope = access.current();
 		return roleRepository.findAll()
 				.stream()
-				.map(role -> toRecord(role, role.getRoleId().value()))
+				.map(role -> toRecord(role, role.getRoleId().value(), scope))
 				.toList();
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public RoleRecordDTO retrieveRole(long roleId) {
-		return toRecord(findRole(roleId), roleId);
+		return toRecord(findRole(roleId), roleId, access.current());
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public RoleRecordDTO createRole(CreateRoleCommand command) {
-		// 角色标识唯一性由数据库唯一索引保证.
+		ManagementScope scope = access.write("system:role:create");
 		Role role = Role.create(
 				RoleId.of(0),
 				command.name(),
 				RoleEntity.of(command.entity()),
 				command.description(),
-				permissionIdsOf(command.permissionIds()),
+				Set.of(),
 				Set.of(),
 				LocalDateTime.now());
 
 		RoleId roleId = roleRepository.save(role);
-		return toRecord(role, roleId.value());
+		return toRecord(role, roleId.value(), scope);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public RoleRecordDTO updateRole(long roleId, UpdateRoleCommand command) {
-		Role role = findRole(roleId);
+		ManagementScope scope = access.write("system:role:update");
+		Role role = managed(roleId, scope);
 		role.changeName(command.name());
 		role.changeDescription(command.description());
-		synchronizePermissions(role, permissionIdsOf(command.permissionIds()));
 
 		roleRepository.save(role);
-		return toRecord(role, roleId);
+		return toRecord(role, roleId, scope);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void changeStatus(long roleId, short status) {
-		Role role = findRole(roleId);
+		Role role = managed(roleId, access.write("system:role:status"));
 		if (status == RoleStatus.ENABLED.getValue()) {
 			role.enable();
 		} else if (status == RoleStatus.DISABLED.getValue()) {
@@ -100,16 +111,29 @@ public class RoleAppService {
 		roleRepository.save(role);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void deleteRole(long roleId) {
-		roleRepository.remove(findRole(roleId));
+		Role role = managed(roleId, access.write("system:role:delete"));
+		role.requireRemovable();
+		roleRepository.remove(role);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void assignPermissions(long roleId, AssignRolePermissionsCommand command) {
+		ManagementScope scope = access.write("system:permission:assign");
 		Role role = findRole(roleId);
-		synchronizePermissions(role, permissionIdsOf(command.permissionIds()));
+		if (command.permissionIds() == null) throw new IllegalArgumentException("请提供权限集合");
+		Set<PermissionId> target = permissionIdsOf(command.permissionIds());
+		scope.checkGrants(role, target);
+		new PermissionGraph(permissions.findAll()).validate(role, target);
+		synchronizePermissions(role, target);
 		roleRepository.save(role);
+	}
+
+	private Role managed(long id, ManagementScope scope) {
+		Role role = findRole(id);
+		ManagementScope.require(scope.manages(role), "角色超出管理范围");
+		return role;
 	}
 
 	private Role findRole(long roleId) {
@@ -127,7 +151,7 @@ public class RoleAppService {
 				.forEach(role::revokePermission);
 	}
 
-	private RoleRecordDTO toRecord(Role role, long roleId) {
+	private RoleRecordDTO toRecord(Role role, long roleId, ManagementScope scope) {
 		Set<Long> permissionIds = role.getPermissionIds()
 				.stream()
 				.map(PermissionId::value)
@@ -140,6 +164,9 @@ public class RoleAppService {
 				role.getDescription(),
 				role.getStatus().getValue(),
 				permissionIds,
+				role.isSystemAdmin(),
+				scope.manages(role),
+				scope.assigns(role),
 				role.getCreateTime(),
 				role.getUpdateTime());
 	}

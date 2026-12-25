@@ -13,13 +13,13 @@ import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.domain.repository.ResourceRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
 
 /**
  * 授权决策的应用服务: 提供"接口路径 + 请求方法 -> 所需权限码"的只读读模型.
  *
  * <p>接口与权限的关联来自菜单资源(API类型菜单的url/method与permission_id),
- * 已禁用的权限不会出现在读模型中.
+ * 禁用或缺失的权限保留路径并拒绝访问，避免回退到更宽泛的规则。
  *
  * @author XiaoYu
  * @since 2026/12/2 22:57
@@ -40,7 +40,7 @@ public class AuthorizationAppService {
 	 *
 	 * @return 接口权限定义集合, 没有可用权限时返回空集合
 	 */
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public List<ApiPermissionDTO> listApiPermissions() {
 		List<Resource> resources = resourceRepository.findAll();
 		List<BackendResource> apiResources = resources.stream()
@@ -63,11 +63,11 @@ public class AuthorizationAppService {
 				.collect(Collectors.toMap(Permission::getId, permission -> permission));
 
 		return apiResources.stream()
-				.filter(resource -> enabledPermissions.containsKey(resource.getPermissionId()))
 				.map(resource -> new ApiPermissionDTO(
-						resource.getBackendUri().uri().getPath(),
+						resource.getBackendUri().path(),
 						resource.getBackendUri().method(),
-						enabledPermissions.get(resource.getPermissionId()).getEntity().entity()))
+						enabledPermissions.containsKey(resource.getPermissionId())
+								? enabledPermissions.get(resource.getPermissionId()).getEntity().entity() : null))
 				.toList();
 	}
 }

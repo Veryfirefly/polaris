@@ -1,37 +1,22 @@
 <template>
-  <div id="userLayout" :class="['user-layout-wrapper', isMobile && 'mobile']">
-    <div class="container">
-      <div class="top">
-        <div class="header">
-          <a href="/">
-            <img src="~@/assets/logo.svg" class="logo" alt="logo">
-            <span class="title">Polaris管理系统</span>
-          </a>
-        </div>
-      </div>
-
+  <div id="userLayout" class="user-layout">
+    <aside class="user-layout__scene">
+      <router-link to="/" aria-label="Polaris 首页">
+        <polaris-brand />
+      </router-link>
+    </aside>
+    <main class="user-layout__content">
       <router-view />
-
-      <div class="footer">
-        <div class="links">
-          <a href="_self">帮助</a>
-          <a href="_self">隐私</a>
-          <a href="_self">条款</a>
-        </div>
-        <div class="copyright">
-          Copyright &copy; 2021 likeu.cool
-        </div>
-      </div>
-    </div>
+    </main>
   </div>
 </template>
 
 <script>
-import { deviceMixin } from '@/store/device-mixin'
+import PolarisBrand from '@/components/PolarisBrand'
 
 export default {
   name: 'UserLayout',
-  mixins: [deviceMixin],
+  components: { PolarisBrand },
   mounted () {
     document.body.classList.add('userLayout')
   },
@@ -42,101 +27,45 @@ export default {
 </script>
 
 <style lang="less" scoped>
-#userLayout.user-layout-wrapper {
-    height: 100%;
+.user-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 100vh;
+  background: #fff;
 
-    &.mobile {
-      .container {
-        .main {
-          max-width: 368px;
-          width: 98%;
-        }
-      }
+  &__scene {
+    position: relative;
+    background: #0d1b31 url('~@/assets/polaris/login-scene.svg') center / cover no-repeat;
+
+    a {
+      position: absolute;
+      top: 5.33%;
+      left: 7.22%;
     }
 
-    .container {
-      width: 100%;
-      min-height: 100%;
-      background: #f0f2f5 url(~@/assets/background.svg) no-repeat 50%;
-      background-size: 100%;
-      padding: 110px 0 144px;
-      position: relative;
-
-      a {
-        text-decoration: none;
-      }
-
-      .top {
-        text-align: center;
-
-        .header {
-          height: 44px;
-          line-height: 44px;
-
-          .badge {
-            position: absolute;
-            display: inline-block;
-            line-height: 1;
-            vertical-align: middle;
-            margin-left: -12px;
-            margin-top: -10px;
-            opacity: 0.8;
-          }
-
-          .logo {
-            height: 44px;
-            vertical-align: top;
-            margin-right: 16px;
-            border-style: none;
-          }
-
-          .title {
-            font-size: 33px;
-            color: rgba(0, 0, 0, .85);
-            font-family: Avenir, 'Helvetica Neue', Arial, Helvetica, sans-serif;
-            font-weight: 600;
-            position: relative;
-            top: 2px;
-          }
-        }
-        .desc {
-          font-size: 14px;
-          color: rgba(0, 0, 0, 0.45);
-          margin-top: 12px;
-          margin-bottom: 40px;
-        }
-      }
-
-      .main {
-        min-width: 260px;
-        width: 368px;
-        margin: 0 auto;
-      }
-
-      .footer {
-        position: absolute;
-        width: 100%;
-        bottom: 0;
-        padding: 0 16px;
-        margin: 48px 0 24px;
-        text-align: center;
-
-        .links {
-          margin-bottom: 8px;
-          font-size: 14px;
-          a {
-            color: rgba(0, 0, 0, 0.45);
-            transition: all 0.3s;
-            &:not(:last-child) {
-              margin-right: 40px;
-            }
-          }
-        }
-        .copyright {
-          color: rgba(0, 0, 0, 0.45);
-          font-size: 14px;
-        }
-      }
+    /deep/ strong {
+      font-size: 30px;
+      line-height: 42px;
     }
   }
+
+  &__content {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 32px;
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: 100%;
+    grid-template-rows: 26vh 1fr;
+    &__scene {
+      background-position: center 31%;
+      a { top: 16px; left: 20px; }
+      /deep/ strong { font-size: 20px; }
+      /deep/ img { width: 30px; height: 30px; }
+    }
+    &__content { padding: 32px 24px; }
+  }
+}
 </style>

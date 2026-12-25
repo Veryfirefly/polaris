@@ -1,33 +1,48 @@
 package com.xsdq.polaris.console.controller.system;
 
-import java.util.List;
-
-import com.xsdq.polaris.application.dto.PermissionDTO;
-import com.xsdq.polaris.application.service.PermissionAppService;
+import com.xsdq.polaris.application.command.SavePermissionCommand;
+import com.xsdq.polaris.application.dto.GrantImpactDTO;
+import com.xsdq.polaris.application.dto.PermissionDefinitionDTO;
+import com.xsdq.polaris.application.service.PermissionManagementService;
 import com.xsdq.polaris.common.response.Response;
+import org.springframework.web.bind.annotation.*;
 
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
+import java.util.Set;
 
-/**
- * 系统管理 - 权限定义查询接口(供角色权限分配选择).
- *
- * @author XiaoYu
- * @since 2026/12/5 22:44
- */
 @RestController
 @RequestMapping("/api/system/permissions")
 public class SystemPermissionController {
+  private final PermissionManagementService permissions;
 
-	private final PermissionAppService permissionAppService;
+  public SystemPermissionController(PermissionManagementService permissions) {
+    this.permissions = permissions;
+  }
 
-	public SystemPermissionController(PermissionAppService permissionAppService) {
-		this.permissionAppService = permissionAppService;
-	}
+  @GetMapping
+  public Response<List<PermissionDefinitionDTO>> listPermissions() {
+    return Response.ok(permissions.list());
+  }
 
-	@GetMapping
-	public Response<List<PermissionDTO>> listPermissions() {
-		return Response.ok(permissionAppService.listAllPermissions());
-	}
+  @PostMapping
+  public Response<Long> create(@RequestBody SavePermissionCommand input) {
+    return Response.ok(permissions.create(input));
+  }
+
+  @PostMapping("/{id}/preview")
+  public Response<Set<GrantImpactDTO>> preview(@PathVariable long id, @RequestBody SavePermissionCommand input) {
+    return Response.ok(permissions.preview(id, input));
+  }
+
+  @PutMapping("/{id}")
+  public Response<Void> update(@PathVariable long id, @RequestBody SavePermissionCommand input) {
+    permissions.update(id, input);
+    return Response.ok();
+  }
+
+  @DeleteMapping("/{id}")
+  public Response<Void> delete(@PathVariable long id) {
+    permissions.remove(id);
+    return Response.ok();
+  }
 }

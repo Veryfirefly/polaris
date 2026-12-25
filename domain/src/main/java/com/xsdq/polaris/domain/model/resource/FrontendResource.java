@@ -1,5 +1,7 @@
 package com.xsdq.polaris.domain.model.resource;
 
+import com.xsdq.polaris.domain.model.role.PermissionId;
+
 import java.time.LocalDateTime;
 
 public final class FrontendResource extends Resource {
@@ -15,6 +17,7 @@ public final class FrontendResource extends Resource {
     private boolean hiddenHeader;
     private boolean hiddenChildrenInMenu;
     private String target;
+    private PermissionId permissionId;
 
     FrontendResource(
             ResourceId id,
@@ -54,7 +57,31 @@ public final class FrontendResource extends Resource {
         markUpdated();
     }
 
+    @Override
+    public PermissionId getPermissionId() {
+        return permissionId;
+    }
+
+    public boolean isExternalLink() {
+        return frontendUri.isExternalLink();
+    }
+
+    public void changeExternalLink(FrontendURI address, PermissionId permissionId) {
+        if (!isExternalLink()) throw new IllegalArgumentException("站内菜单不能改为外链");
+        requireExternalLink(address, permissionId);
+        this.frontendUri = address;
+        this.permissionId = permissionId;
+        this.target = "_blank";
+        markUpdated();
+    }
+
+    private static void requireExternalLink(FrontendURI address, PermissionId permissionId) {
+        if (address == null || !address.isExternalLink()) throw new IllegalArgumentException("请输入有效的 HTTP 或 HTTPS 地址");
+        if (permissionId == null) throw new IllegalArgumentException("外链必须关联权限");
+    }
+
     public void changeFrontendUri(FrontendURI frontendUri) {
+        if (isExternalLink() || frontendUri.isExternalLink()) throw new IllegalArgumentException("请通过外链菜单维护地址和权限");
         this.frontendUri = frontendUri;
         markUpdated();
     }
@@ -184,6 +211,17 @@ public final class FrontendResource extends Resource {
         return target;
     }
 
+    public static FrontendResource createExternalLink(ResourceId id, ResourceId parentId, ResourceName name,
+                                                      FrontendURI address, PermissionId permissionId, int sort,
+                                                      String icon, String title, boolean hidden, String remark,
+                                                      LocalDateTime created) {
+        requireExternalLink(address, permissionId);
+        var link = new FrontendResource(id, parentId, ResourceType.MENU, created, created, name, null, null,
+                address, sort, icon, false, hidden, false, false, "_blank", remark, title);
+        link.permissionId = permissionId;
+        return link;
+    }
+
     public static FrontendResource createDirectory(ResourceId id,
                                                ResourceName name,
                                                FrontendURI frontendUri,
@@ -194,6 +232,7 @@ public final class FrontendResource extends Resource {
                                                boolean hidden,
                                                String remark,
                                                LocalDateTime createTime) {
+        if (frontendUri.isExternalLink()) throw new IllegalArgumentException("外链必须关联权限");
         return new FrontendResource(
                 id,
                 DEFAULT_PARENT_ID,
@@ -231,6 +270,7 @@ public final class FrontendResource extends Resource {
                                           String target,
                                           String remark,
                                           LocalDateTime createTime) {
+        if (frontendUri.isExternalLink()) throw new IllegalArgumentException("外链必须关联权限");
         return new FrontendResource(
                 id,
                 parentId,
@@ -270,8 +310,9 @@ public final class FrontendResource extends Resource {
                                             boolean hiddenChildrenInMenu,
                                             String target,
                                             String remark,
-                                            String title) {
-        return new FrontendResource(
+                                            String title,
+                                            PermissionId permissionId) {
+        var page = new FrontendResource(
                 id,
                 parentId,
                 resourceType,
@@ -291,6 +332,8 @@ public final class FrontendResource extends Resource {
                 remark,
                 title
         );
+        page.permissionId = frontendUri.isExternalLink() ? permissionId : null;
+        return page;
     }
 
     public static FrontendResource toFrontendResource(Resource menu) {

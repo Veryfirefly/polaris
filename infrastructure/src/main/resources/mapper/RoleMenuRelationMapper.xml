@@ -7,19 +7,7 @@
 	<select id="selectMenuIdsByRoleId" resultType="java.lang.Long">
 		select menu_id
 		from role_menu_relations
-		where role_id=#{roleId}
+		where deleted_at IS NULL and role_id=#{roleId}
 	</select>
-
-	<delete id="deleteByRoleId">
-		delete from role_menu_relations where role_id=#{roleId}
-	</delete>
-
-	<insert id="batchInsertRoleMenuRelations">
-		insert into role_menu_relations(role_id, menu_id)
-		values
-		<foreach collection="resourceIds" item="resourceId" separator=",">
-			(#{roleId}, #{resourceId})
-		</foreach>
-	</insert>
 
 </mapper>

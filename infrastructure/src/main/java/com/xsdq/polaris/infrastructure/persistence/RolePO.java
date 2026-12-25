@@ -1,5 +1,6 @@
 package com.xsdq.polaris.infrastructure.persistence;
 
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import java.time.LocalDateTime;
 import java.util.Set;
 
@@ -15,6 +16,10 @@ import lombok.Data;
 @TableName("roles")
 public class RolePO {
 
+  @TableLogic(value = "null", delval = "CURRENT_TIMESTAMP(6)")
+  private LocalDateTime deletedAt;
+  private Long deletedBy;
+  private Boolean systemAdmin;
   @TableId private Long id;
   private String name;
   private String entity;

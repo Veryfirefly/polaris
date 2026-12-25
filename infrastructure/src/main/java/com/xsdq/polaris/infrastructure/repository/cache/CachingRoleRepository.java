@@ -1,5 +1,9 @@
 package com.xsdq.polaris.infrastructure.repository.cache;
 
+import com.xsdq.polaris.infrastructure.transaction.CleanupOutbox;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -20,8 +24,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Cache-aside装饰器: 在{@link RoleRepository}查询路径上为角色增加缓存.
  *
- * <p>角色与权限的授权关系(role_permission_relations)变更后, 角色实体随之失效,
- * 使下一次权限解析立即读到最新授权, 实现权限变更的零延迟生效.
+ * <p>事务内直接读取数据库。保存、删除和清理任务同事务提交，提交后异步失效缓存。
  *
  * @author XiaoYu
  * @since 2026/12/2 22:52
@@ -32,14 +35,17 @@ public class CachingRoleRepository implements RoleRepository {
 
 	private final RoleRepositoryImpl delegate;
 	private final RoleCache roleCache;
+	private final CleanupOutbox outbox;
 
-	public CachingRoleRepository(RoleRepositoryImpl delegate, RoleCache roleCache) {
+	public CachingRoleRepository(RoleRepositoryImpl delegate, RoleCache roleCache, CleanupOutbox outbox) {
+		this.outbox = outbox;
 		this.delegate = delegate;
 		this.roleCache = roleCache;
 	}
 
 	@Override
 	public Optional<Role> findById(RoleId id) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findById(id);
 		Optional<Role> cached = roleCache.find(id.value());
 		if (cached.isPresent()) {
 			return cached;
@@ -67,6 +73,7 @@ public class CachingRoleRepository implements RoleRepository {
 
 	@Override
 	public List<Role> findByIds(Collection<RoleId> ids) {
+		if (TransactionSynchronizationManager.isActualTransactionActive()) return delegate.findByIds(ids);
 		List<Long> idValues = ids.stream()
 				.map(RoleId::value)
 				.toList();
@@ -89,16 +96,18 @@ public class CachingRoleRepository implements RoleRepository {
 	}
 
 	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
 	public RoleId save(Role role) {
 		RoleId roleId = delegate.save(role);
-		roleCache.evict(roleId.value());
+		outbox.role(roleId.value());
 		return roleId;
 	}
 
 	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
 	public void remove(Role role) {
 		delegate.remove(role);
-		roleCache.evict(role.getRoleId().value());
+		outbox.role(role.getRoleId().value());
 	}
 
 	private Role cache(Role role) {

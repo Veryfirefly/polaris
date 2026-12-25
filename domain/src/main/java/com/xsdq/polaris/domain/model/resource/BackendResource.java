@@ -6,7 +6,18 @@ import java.time.LocalDateTime;
 
 public final class BackendResource extends Resource {
 
+    private ResourceName name;
+    private int sort;
     private BackendURI backendUri;
+
+    public ResourceName getName() { return name; }
+    public int getSort() { return sort; }
+
+    public void identify(ResourceName name, int sort) {
+        this.name = name;
+        this.sort = sort;
+        markUpdated();
+    }
     private PermissionId permissionId;
 
     BackendResource(
@@ -82,6 +93,16 @@ public final class BackendResource extends Resource {
                 remark,
                 title
         );
+    }
+
+    public static BackendResource reconstitute(
+            ResourceId id, ResourceId parent, LocalDateTime created, LocalDateTime updated,
+            BackendURI uri, PermissionId permission, String remark, String title, ResourceName name, int sort) {
+        BackendResource resource = reconstitute(id, parent, ResourceType.API, created, updated,
+                uri, permission, remark, title);
+        resource.name = name;
+        resource.sort = sort;
+        return resource;
     }
 
     public static BackendResource toBackendResource(Resource menu) {

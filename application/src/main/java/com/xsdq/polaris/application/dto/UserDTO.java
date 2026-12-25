@@ -12,6 +12,7 @@ import com.xsdq.polaris.domain.model.user.User;
  * @since 2026/9/16 11:19
  */
 public record UserDTO(long userId,
+					  long sessionVersion,
 					  String account,
 					  String password,
 					  String nickname,
@@ -33,6 +34,7 @@ public record UserDTO(long userId,
 	public static UserDTO from(User user, Set<RoleDTO> roles) {
 		return new UserDTO(
 				user.getUserId().value(),
+				user.getSessionVersion(),
 				user.getAccount().value(),
 				user.getPassword().encodedValue(),
 				user.getNickname(),

@@ -17,6 +17,7 @@ import com.xsdq.polaris.domain.model.resource.ResourceId;
 public class Role extends BaseEntity {
 
   private final RoleId roleId;
+  private boolean systemAdmin;
   private String name;
   private final RoleEntity entity;
   private String description;
@@ -80,7 +81,16 @@ public class Role extends BaseEntity {
     markUpdated();
   }
 
+  public boolean isSystemAdmin() {
+    return systemAdmin;
+  }
+
+  public void requireRemovable() {
+    if (systemAdmin) throw new IllegalArgumentException("系统管理员角色不能删除或禁用");
+  }
+
   public void disable() {
+    requireRemovable();
     if (this.status == RoleStatus.DISABLED)
       throw new IllegalStateException("角色已禁止使用");
 
@@ -139,7 +149,7 @@ public class Role extends BaseEntity {
   }
 
   public Set<ResourceId> getMenuIds() {
-    return resourceIds;
+    return Collections.unmodifiableSet(resourceIds);
   }
 
   public static Role create(
@@ -150,6 +160,7 @@ public class Role extends BaseEntity {
       Set<PermissionId> permissionIds,
       Set<ResourceId> resourceIds,
       LocalDateTime createTime) {
+    if (name == null || name.isBlank()) throw new IllegalArgumentException("角色名不能为空");
     return new Role(
         roleId,
         name,
@@ -160,6 +171,15 @@ public class Role extends BaseEntity {
             resourceIds,
         createTime,
         createTime);
+  }
+
+  public static Role reconstitute(
+      RoleId id, String name, RoleEntity entity, String description, RoleStatus status,
+      Set<PermissionId> permissions, Set<ResourceId> menus, LocalDateTime created,
+      LocalDateTime updated, boolean systemAdmin) {
+    Role role = reconstitute(id, name, entity, description, status, permissions, menus, created, updated);
+    role.systemAdmin = systemAdmin;
+    return role;
   }
 
   public static Role reconstitute(

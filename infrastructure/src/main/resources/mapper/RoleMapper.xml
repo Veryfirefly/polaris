@@ -9,6 +9,7 @@
         <result column="name" property="name" jdbcType="VARBINARY" />
         <result column="entity" property="entity" jdbcType="VARCHAR" />
         <result column="description" property="description" jdbcType="VARBINARY" />
+        <result column="system_admin" property="systemAdmin" jdbcType="TINYINT" />
         <result column="status" property="status" jdbcType="TINYINT" />
         <result column="tenant_id" property="tenantId" jdbcType="BIGINT" />
         <result column="create_by" property="createBy" jdbcType="BIGINT" />
@@ -18,14 +19,25 @@
     </resultMap>
 
     <sql id="RolePOFullColumns">
-        r.id, r.name, r.entity, r.description, r.status, r.tenant_id, r.create_by, r.create_time, r.update_by,
+        r.id, r.name, r.entity, r.description, r.status, r.system_admin, r.tenant_id, r.create_by, r.create_time, r.update_by,
         r.update_time
     </sql>
 
     <select id="selectByTenantId" resultMap="RolePOMapping">
         select <include refid="RolePOFullColumns" />
         from roles r
-        where r.tenant_id=#{tenantId}
+        where deleted_at IS NULL and r.tenant_id=#{tenantId}
     </select>
+
+    <select id="selectSystemAdminIdsForUpdate" timeout="${adminLockSeconds}" resultType="java.lang.Long" useCache="false" flushCache="true">
+        SELECT id FROM roles
+        WHERE admin_key = 1
+        FOR UPDATE
+    </select>
+
+    <update id="archiveById">
+        UPDATE roles SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
 
 </mapper>

@@ -12,7 +12,7 @@ NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
 const whiteList = ['login', 'register', 'registerResult'] // no redirect whitelist
 const loginRoutePath = '/user/login' // fixme loginRoutePath not match actual path.
-const defaultRoutePath = '/dashboard/workplace' // fixme same this
+const defaultRoutePath = '/'
 
 router.beforeEach((to, from, next) => {
   NProgress.start() // start progress bar
@@ -31,7 +31,8 @@ router.beforeEach((to, from, next) => {
           .dispatch('GetInfo')
           .then(() => {
             // 后端菜单驱动: 拉取当前用户可见菜单并生成动态路由
-            store.dispatch('GenerateRoutes').then(() => {
+            if (!store.getters.roles.length) throw new Error('当前账号尚未分配权限')
+            return store.dispatch('GenerateRoutes').then(() => {
               // 根据roles权限生成可访问的路由表
               // 动态添加可访问路由表
               router.addRoutes(store.getters.addRouters)

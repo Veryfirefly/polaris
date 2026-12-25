@@ -24,7 +24,8 @@ public record FrontendURI(URI uri) {
 	}
 
 	public boolean isExternalLink() {
-		return uri.getScheme().equals("http") || uri.getScheme().equals("https");
+		return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+				&& uri.getHost() != null && uri.getUserInfo() == null && uri.getPort() <= 65535;
 	}
 
 	public static FrontendURI create(URI uri) {

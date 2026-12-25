@@ -1,6 +1,8 @@
 package com.xsdq.polaris.infrastructure.security;
 
 import java.util.List;
+import org.springframework.web.util.ServletRequestPathUtils;
+import org.springframework.web.util.pattern.PathPattern;
 import java.util.function.Supplier;
 
 import com.xsdq.polaris.application.dto.ApiPermissionDTO;
@@ -8,7 +10,7 @@ import com.xsdq.polaris.application.service.AuthorizationAppService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpMethod;
+
 import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
@@ -17,8 +19,7 @@ import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.RequestMatcher;
+
 import org.springframework.util.CollectionUtils;
 
 /**
@@ -53,7 +54,7 @@ public class DatabaseDecisionAuthorizationManager
     Authentication authentication = authenticationSupplier.get();
     if (!trustResolver.isFullyAuthenticated(authentication)) {
       if (log.isDebugEnabled()) {
-        log.debug("Authentication is not fully authenticated {}", authentication);
+        log.debug("Authentication is not fully authenticated");
       }
 
       return new AuthorizationDecision(false);
@@ -65,36 +66,25 @@ public class DatabaseDecisionAuthorizationManager
       return new AuthorizationDecision(false);
     }
 
-    for (ApiPermissionDTO apiPermission : apiPermissions) {
-      RequestMatcher requestMatcher = toRequestMatcher(apiPermission);
-      if (!requestMatcher.matches(context.getRequest())) {
-        continue;
+    var request = context.getRequest();
+    var path = (ServletRequestPathUtils.hasParsedRequestPath(request)
+        ? ServletRequestPathUtils.getParsedRequestPath(request)
+        : ServletRequestPathUtils.parseAndCache(request)).pathWithinApplication();
+    PathPattern best = null;
+    String required = null;
+    for (ApiPermissionDTO rule : apiPermissions) {
+      if (!rule.method().equals(request.getMethod())) continue;
+      PathPattern pattern = SpringApiPatterns.parse(rule.path());
+      if (!pattern.matches(path)) continue;
+      int order = best == null ? -1 : PathPattern.SPECIFICITY_COMPARATOR.compare(pattern, best);
+      if (order < 0) {
+        best = pattern;
+        required = rule.permissionCode();
+      } else if (order == 0) {
+        required = null; // 历史数据中同级规则冲突，拒绝访问
       }
-
-      boolean granted = hasAuthority(authentication, apiPermission.permissionCode());
-      if (log.isDebugEnabled()) {
-        log.debug(
-            "Request [{} {}] requires permission '{}', granted: {}",
-            apiPermission.method(),
-            apiPermission.path(),
-            apiPermission.permissionCode(),
-            granted);
-      }
-      return new AuthorizationDecision(granted);
     }
-
-    if (log.isDebugEnabled()) {
-      log.debug(
-          "No permissions match, request: [{} {}].",
-          context.getRequest().getMethod(),
-          context.getRequest().getRequestURI());
-    }
-    return new AuthorizationDecision(false);
-  }
-
-  private static RequestMatcher toRequestMatcher(ApiPermissionDTO apiPermission) {
-    return PathPatternRequestMatcher.withDefaults()
-        .matcher(HttpMethod.valueOf(apiPermission.method()), apiPermission.path());
+    return new AuthorizationDecision(required != null && hasAuthority(authentication, required));
   }
 
   private static boolean hasAuthority(Authentication authentication, String permissionCode) {

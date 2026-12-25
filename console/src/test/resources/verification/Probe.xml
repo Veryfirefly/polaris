@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="probe">
+    <select id="lockVersion" resultType="long" useCache="false" flushCache="true">
+        SELECT session_version FROM users WHERE id = #{id} AND deleted_at IS NULL FOR UPDATE
+    </select>
+    <select id="grantTasks" resultType="int">
+        SELECT COUNT(*) FROM cleanup_tasks WHERE kind IN ('ROLE', 'PERMISSION')
+    </select>
+    <select id="permissionTask" resultType="string">
+        SELECT CONCAT(state, ':', failures) FROM cleanup_tasks
+        WHERE kind = 'PERMISSION' AND target_id = #{id}
+    </select>
+    <select id="aborted" resultType="int">
+        SELECT COUNT(*) FROM cleanup_tasks WHERE kind = 'ROLE' AND target_id = 0
+    </select>
+    <select id="sessionTask" resultType="string">
+        SELECT CONCAT(state, ':', failures) FROM cleanup_tasks
+        WHERE kind = 'SESSION' AND target_id = 2 AND session_version = #{version}
+    </select>
+    <select id="state" resultType="string">
+        SELECT CONCAT(state, ':', failures) FROM cleanup_tasks WHERE id = #{id}
+    </select>
+    <update id="expireLease">
+        UPDATE cleanup_tasks SET next_attempt_at = CURRENT_TIMESTAMP(6), failures = 7
+        WHERE id = #{id} AND state = 'RUNNING'
+    </update>
+    <update id="retry">
+        UPDATE cleanup_tasks SET state = 'PENDING', failures = 0, claim_id = NULL,
+            next_attempt_at = CURRENT_TIMESTAMP(6)
+        WHERE id = #{id} AND state = 'FAILED'
+    </update>
+</mapper>
