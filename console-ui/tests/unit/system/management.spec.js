@@ -1,3 +1,5 @@
+import { shallowMount } from '@vue/test-utils'
+import MenuTreeTable from '@/views/system/menu/components/MenuTreeTable.vue'
 import { flatten, menuTree, overlaps } from '@/views/system/menu/tree'
 import { changeSelection, groupPermissions } from '@/views/system/permission/selection'
 
@@ -21,6 +23,28 @@ it('筛选接口保留祖先和真实子节点数，折叠不改变原始数据'
   expect(tree[0].children[0].childCount).toBe(2)
   expect(flatten(tree, [1]).map(x => x.id)).toEqual([1, 2])
   expect(flatten(menuTree(nodes))).toHaveLength(5)
+})
+
+it('同级菜单为展开按钮保留相同位置，只有存在可见子节点时才能展开', async () => {
+  const expanded = [1, 2]
+  const wrapper = shallowMount(MenuTreeTable, {
+    propsData: { rows: flatten(menuTree(nodes), expanded), expanded, can: () => false },
+    stubs: { 'a-icon': true }
+  })
+  const menus = wrapper.findAll('.kind-1 .node-name')
+  expect(menus).toHaveLength(2)
+  for (const menu of menus.wrappers) {
+    expect(menu.findAll('.branch')).toHaveLength(2)
+    expect(menu.find('.node-toggle + .node-icon').exists()).toBe(true)
+  }
+  expect(menus.at(1).find('button').exists()).toBe(false)
+  await menus.at(0).find('button').trigger('click')
+  expect(wrapper.emitted().toggle).toEqual([[3]])
+
+  await wrapper.setProps({ rows: flatten(menuTree(nodes, { type: 1 }), expanded) })
+  expect(wrapper.findAll('.kind-1 .node-toggle')).toHaveLength(2)
+  expect(wrapper.find('.kind-1 .node-name button').exists()).toBe(false)
+  wrapper.destroy()
 })
 
 it('接口规则按方法和路径提示重叠', () => {

@@ -17,9 +17,11 @@
                 class="branch"
                 :class="{ line: depth + 1 < node.parents.length && node.parents[depth + 1], end: depth + 1 === node.parents.length, last: node.last }"
               />
-              <button v-if="node.children.length" :aria-expanded="expanded.includes(node.id)" @click="$emit('toggle', node.id)">
-                <a-icon :type="expanded.includes(node.id) ? 'down' : 'right'" />
-              </button>
+              <div class="node-toggle">
+                <button v-if="node.children.length" :aria-expanded="expanded.includes(node.id)" @click="$emit('toggle', node.id)">
+                  <a-icon :type="expanded.includes(node.id) ? 'down' : 'right'" />
+                </button>
+              </div>
               <svg v-if="node.type === 2" class="api-icon" viewBox="0 0 18 18" aria-hidden="true">
                 <path d="M5 5L1 9l4 4M13 5l4 4-4 4M11 2L7 16" fill="none" stroke="currentColor" stroke-width="1.4" />
               </svg>
@@ -103,23 +105,24 @@ export default {
   .node-name {
     min-height: 51px;
     font-weight: 500;
-    button { padding: 0 10px 0 1px; border: 0; color: #7185a1; background: none; cursor: pointer; font-size: 12px; }
+    button { padding: 0 9px 0 1px; border: 0; color: #7185a1; background: none; cursor: pointer; font-size: 12px; }
     small { color: #7888a0; font-weight: 400; margin-left: 12px; white-space: nowrap; }
     .node-icon { margin-right: 9px; color: #d77c0b; font-size: 16px; }
     span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 32px; }
   }
   .kind-1 .node-icon { color: #326bd3; }
-  .api-icon { flex: 0 0 16px; color: #087c5d; margin: 0 9px; width: 16px; }
+  .api-icon { flex: 0 0 16px; color: #087c5d; margin-right: 9px; width: 16px; }
   .kind-2 .node-name { font-weight: 400; }
+  .branch, .node-toggle { flex: 0 0 22px; }
+  .branch + .node-toggle:empty::before { content: ''; display: block; width: 14px; border-top: 1px solid #d7e0ec; }
   .branch {
     position: relative;
-    flex: 0 0 22px;
     height: 52px;
     &.line::before, &.end::before, &.end::after {
       position: absolute; content: ''; left: 7px; top: 0; bottom: 0; border-left: 1px solid #d7e0ec;
     }
     &.end.last::before { bottom: 50%; }
-    &.end::after { top: 50%; width: 14px; border: 0; border-top: 1px solid #d7e0ec; }
+    &.end::after { top: 50%; width: 15px; border: 0; border-top: 1px solid #d7e0ec; }
   }
   .node-path { gap: 12px; font-size: 13px; line-height: 18px; }
   .node-code { color: #546681; font-size: 13px; }
