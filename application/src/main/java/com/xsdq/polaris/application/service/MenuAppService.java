@@ -5,7 +5,7 @@ import com.xsdq.polaris.domain.model.role.*;
 import com.xsdq.polaris.domain.policy.ResourceTree;
 import com.xsdq.polaris.domain.repository.ResourceRepository;
 import com.xsdq.polaris.domain.service.RolePermissionDomainService;
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -19,7 +19,7 @@ public class MenuAppService {
     this.resources = resources;
   }
 
-  @Transactional(readOnly = true)
+  @ReadTransaction
   public List<MenuRouterDTO> listEffectiveFrontendMenus(Set<RoleId> roleIds) {
     Set<PermissionId> granted = permissions.listEffectivePermissionsByRoleIds(roleIds).values().stream()
         .flatMap(Collection::stream).map(Permission::getId).collect(Collectors.toSet());

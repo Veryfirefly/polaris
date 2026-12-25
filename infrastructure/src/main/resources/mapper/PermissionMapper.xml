@@ -25,4 +25,9 @@
         where deleted_at IS NULL and code=#{code}
     </select>
 
+    <update id="archiveById">
+        UPDATE permissions SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
 </mapper>

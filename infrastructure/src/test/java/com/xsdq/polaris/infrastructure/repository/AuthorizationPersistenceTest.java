@@ -4,12 +4,9 @@ import com.xsdq.polaris.domain.model.resource.*;
 import com.xsdq.polaris.domain.model.role.*;
 import com.xsdq.polaris.infrastructure.persistence.assembler.MenuAssembler;
 import com.xsdq.polaris.infrastructure.persistence.assembler.PermissionAssembler;
-import com.xsdq.polaris.infrastructure.repository.cache.AfterCommit;
 import org.junit.Test;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.LocalDateTime;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
 
@@ -35,28 +32,5 @@ public class AuthorizationPersistenceTest {
     var restored = PermissionAssembler.toDomain(po, Set.of(7L));
     assertEquals(Set.of(PermissionId.of(7)), restored.dependencies());
     assertEquals(permission.getEntity(), restored.getEntity());
-  }
-
-  @Test public void rollbackDiscardsEvictionsAndCommitRetries() {
-    AtomicInteger attempts = new AtomicInteger();
-    TransactionSynchronizationManager.initSynchronization();
-    try {
-      AfterCommit.run(attempts::incrementAndGet);
-      TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(1));
-      assertEquals(0, attempts.get());
-    } finally {
-      TransactionSynchronizationManager.clearSynchronization();
-    }
-    TransactionSynchronizationManager.initSynchronization();
-    try {
-      AfterCommit.run(() -> {
-        if (attempts.incrementAndGet() == 1) throw new IllegalStateException("temporary failure");
-      });
-      assertEquals(0, attempts.get());
-      TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCommit());
-      assertEquals(2, attempts.get());
-    } finally {
-      TransactionSynchronizationManager.clearSynchronization();
-    }
   }
 }

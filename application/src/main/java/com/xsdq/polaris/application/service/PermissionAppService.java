@@ -12,7 +12,7 @@ import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.domain.service.RolePermissionDomainService;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
 
 /**
  * 权限读模型的应用服务: 负责查询给定角色集合下的有效角色与细粒度权限, 并组装为DTO.
@@ -37,7 +37,7 @@ public class PermissionAppService {
 	 * @param roleIds 角色ID集合.
 	 * @return 角色DTO集合(含各自的权限DTO).
 	 */
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public Set<RoleDTO> retrieveEffectiveRoles(Set<RoleId> roleIds) {
 		return rolePermissionDomainService.listEffectivePermissionsByRoleIds(roleIds)
 				.entrySet()
@@ -52,7 +52,7 @@ public class PermissionAppService {
 	 * @param retrievePermissionQuery 角色ID查询条件.
 	 * @return 权限DTO集合.
 	 */
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public Set<PermissionDTO> retrieveEffectivePermissions(RetrievePermissionQuery retrievePermissionQuery) {
 		Set<RoleId> roleIds = retrievePermissionQuery.roleIds()
 				.stream()
@@ -70,7 +70,7 @@ public class PermissionAppService {
 	 *
 	 * @return 权限DTO集合.
 	 */
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public List<PermissionDTO> listAllPermissions() {
 		return permissionRepository.findAll()
 				.stream()

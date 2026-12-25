@@ -14,6 +14,7 @@ import com.xsdq.polaris.domain.repository.*;
 import org.junit.Test;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
@@ -113,7 +114,9 @@ public class AdministrationTransactionTest {
     };
     TransactionInterceptor interceptor = new TransactionInterceptor();
     interceptor.setTransactionManager(manager);
-    interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+    AnnotationTransactionAttributeSource attributes = new AnnotationTransactionAttributeSource();
+    attributes.setEmbeddedValueResolver(new StandardEnvironment()::resolveRequiredPlaceholders);
+    interceptor.setTransactionAttributeSource(attributes);
     ProxyFactory factory = new ProxyFactory(new PermissionManagementService(permissions, null, roles, access));
     factory.addAdvice(interceptor);
     return (PermissionManagementService) factory.getProxy();

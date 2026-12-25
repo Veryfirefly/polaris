@@ -1,5 +1,8 @@
 package com.xsdq.polaris.infrastructure.repository.cache;
 
+import com.xsdq.polaris.infrastructure.transaction.CleanupOutbox;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,8 +23,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Cache-aside装饰器: 在{@link PermissionRepository}查询路径上为细粒度权限增加缓存.
  *
- * <p>读操作命中缓存则直接返回, 未命中则委托{@link PermissionRepositoryImpl}并回填缓存;
- * 写操作先委托持久化再失效对应缓存, 保证权限的启停与变更及时生效.
+ * <p>事务内直接读取数据库。保存、删除和清理任务同事务提交，提交后异步失效缓存。
  *
  * @author XiaoYu
  * @since 2026/11/5 17:27
@@ -32,8 +34,10 @@ public class CachingPermissionRepository implements PermissionRepository {
 
 	private final PermissionRepositoryImpl delegate;
 	private final PermissionCache permissionCache;
+	private final CleanupOutbox outbox;
 
-	public CachingPermissionRepository(PermissionRepositoryImpl delegate, PermissionCache permissionCache) {
+	public CachingPermissionRepository(PermissionRepositoryImpl delegate, PermissionCache permissionCache, CleanupOutbox outbox) {
+		this.outbox = outbox;
 		this.delegate = delegate;
 		this.permissionCache = permissionCache;
 	}
@@ -97,16 +101,18 @@ public class CachingPermissionRepository implements PermissionRepository {
 	}
 
 	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
 	public PermissionId save(Permission permission) {
 		PermissionId id = delegate.save(permission);
-		AfterCommit.run(() -> permissionCache.evict(id.value()));
+		outbox.permission(id.value());
 		return id;
 	}
 
 	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
 	public void remove(Permission permission) {
 		delegate.remove(permission);
-		AfterCommit.run(() -> permissionCache.evict(permission.getId().value()));
+		outbox.permission(permission.getId().value());
 	}
 
 	private Permission cache(Permission permission) {

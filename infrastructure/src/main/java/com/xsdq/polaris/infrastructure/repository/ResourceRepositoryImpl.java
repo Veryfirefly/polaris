@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.xsdq.polaris.application.security.OperatorContext;
 import com.xsdq.polaris.domain.model.resource.Resource;
 import com.xsdq.polaris.domain.model.resource.ResourceId;
 import com.xsdq.polaris.domain.repository.ResourceRepository;
@@ -24,10 +25,10 @@ public class ResourceRepositoryImpl implements ResourceRepository {
 
 	private final MenuMapper menuMapper;
 
-	private final RelationHistory history;
+	private final OperatorContext operator;
 
-	public ResourceRepositoryImpl(MenuMapper menuMapper, RelationHistory history) {
-		this.history = history;
+	public ResourceRepositoryImpl(MenuMapper menuMapper, OperatorContext operator) {
+		this.operator = operator;
 		this.menuMapper = menuMapper;
 	}
 
@@ -71,6 +72,6 @@ public class ResourceRepositoryImpl implements ResourceRepository {
 
 	@Override
 	public void remove(Resource menu) {
-		history.archive(menuMapper, menu.getId().value());
+		menuMapper.archiveById(menu.getId().value(), operator.currentId().value());
 	}
 }

@@ -10,4 +10,24 @@
 		where deleted_at IS NULL and role_id=#{roleId}
 	</select>
 
+	<select id="selectActive" resultType="com.xsdq.polaris.infrastructure.persistence.RelationRow">
+		SELECT role_id AS owner_id, permission_id AS target_id
+		FROM role_permission_relations
+		WHERE deleted_at IS NULL AND role_id IN
+		<foreach collection="ownerIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+	</select>
+
+	<update id="archiveTargets">
+		UPDATE role_permission_relations SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+		WHERE deleted_at IS NULL AND role_id = #{ownerId} AND permission_id IN
+		<foreach collection="targetIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+	</update>
+
+	<insert id="insertTargets">
+		INSERT INTO role_permission_relations (role_id, permission_id, create_by) VALUES
+		<foreach collection="targetIds" item="id" separator=",">
+			(#{ownerId}, #{id}, #{actorId})
+		</foreach>
+	</insert>
+
 </mapper>

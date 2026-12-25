@@ -62,4 +62,7 @@ public interface UserRepository {
   UserId save(User user);
 
   void remove(User user);
+
+  /** 按上一个版本做条件更新，旧请求不能撤销已被替换的会话。 */
+  boolean advanceSessionVersion(User user);
 }

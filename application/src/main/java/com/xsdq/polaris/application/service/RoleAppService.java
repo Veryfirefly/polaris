@@ -24,7 +24,8 @@ import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.role.RoleStatus;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
+import com.xsdq.polaris.application.transaction.WriteTransaction;
 
 /**
  * 角色管理的应用服务: 角色列表、创建、修改、状态切换、删除与权限分配.
@@ -45,7 +46,7 @@ public class RoleAppService {
 		this.roleRepository = roleRepository;
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public PageData<RoleRecordDTO> retrieveRoles(RetrieveRoleQuery query) {
 		ManagementScope scope = access.current();
 		PageData<Role> page = roleRepository.findPage(query.keyword(), query.page(), query.size());
@@ -56,7 +57,7 @@ public class RoleAppService {
 		return new PageData<>(records, page.page(), page.size(), page.total());
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public List<RoleRecordDTO> listAllRoles() {
 		ManagementScope scope = access.current();
 		return roleRepository.findAll()
@@ -65,12 +66,12 @@ public class RoleAppService {
 				.toList();
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public RoleRecordDTO retrieveRole(long roleId) {
 		return toRecord(findRole(roleId), roleId, access.current());
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public RoleRecordDTO createRole(CreateRoleCommand command) {
 		ManagementScope scope = access.write("system:role:create");
 		Role role = Role.create(
@@ -86,7 +87,7 @@ public class RoleAppService {
 		return toRecord(role, roleId.value(), scope);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public RoleRecordDTO updateRole(long roleId, UpdateRoleCommand command) {
 		ManagementScope scope = access.write("system:role:update");
 		Role role = managed(roleId, scope);
@@ -97,7 +98,7 @@ public class RoleAppService {
 		return toRecord(role, roleId, scope);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void changeStatus(long roleId, short status) {
 		Role role = managed(roleId, access.write("system:role:status"));
 		if (status == RoleStatus.ENABLED.getValue()) {
@@ -110,14 +111,14 @@ public class RoleAppService {
 		roleRepository.save(role);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void deleteRole(long roleId) {
 		Role role = managed(roleId, access.write("system:role:delete"));
 		role.requireRemovable();
 		roleRepository.remove(role);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void assignPermissions(long roleId, AssignRolePermissionsCommand command) {
 		ManagementScope scope = access.write("system:permission:assign");
 		Role role = findRole(roleId);

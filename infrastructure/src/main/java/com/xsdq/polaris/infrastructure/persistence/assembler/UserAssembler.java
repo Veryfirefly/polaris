@@ -32,7 +32,8 @@ public final class UserAssembler {
 				UserStatus.of(userPO.getStatus()),
 				roleIds.stream().map(RoleId::of).collect(Collectors.toSet()),
 				userPO.getCreateTime(),
-				userPO.getUpdateTime());
+				userPO.getUpdateTime(),
+				userPO.getSessionVersion());
 	}
 
 	public static UserPO toPO(User user) {

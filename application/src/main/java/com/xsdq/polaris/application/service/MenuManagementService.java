@@ -10,7 +10,8 @@ import com.xsdq.polaris.domain.policy.ResourceTree;
 import com.xsdq.polaris.domain.policy.ManagementScope;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.domain.repository.ResourceRepository;
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
+import com.xsdq.polaris.application.transaction.WriteTransaction;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -30,7 +31,7 @@ public class MenuManagementService {
     this.patterns = patterns;
   }
 
-  @Transactional(readOnly = true)
+  @ReadTransaction
   public List<MenuRecordDTO> list() {
     var codes = permissions.findAll().stream()
         .collect(Collectors.toMap(Permission::getId, p -> p.getEntity().entity()));
@@ -40,7 +41,7 @@ public class MenuManagementService {
         .toList();
   }
 
-  @Transactional
+  @WriteTransaction(replayable = true)
   public void save(Long id, SaveMenuCommand input) {
     var scope = access.write(id == null ? "system:menu:create" : "system:menu:update");
     if (input.type() < 0 || input.type() > 2 || input.sort() < 0 || input.title() == null
@@ -154,7 +155,7 @@ public class MenuManagementService {
     return page;
   }
 
-  @Transactional
+  @WriteTransaction(replayable = true)
   public void remove(long id) {
     var scope = access.write("system:menu:delete");
     Resource node = find(id);

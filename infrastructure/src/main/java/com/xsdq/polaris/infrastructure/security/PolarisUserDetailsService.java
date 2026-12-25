@@ -47,6 +47,7 @@ public class PolarisUserDetailsService implements UserDetailsService {
 
     PolarisUserDetails userDetails = new PolarisUserDetails();
     userDetails.setId(userDTO.userId());
+    userDetails.setSessionVersion(userDTO.sessionVersion());
     userDetails.setAccount(userDTO.account());
     userDetails.setPassword(userDTO.password());
     userDetails.setNickname(userDTO.nickname());

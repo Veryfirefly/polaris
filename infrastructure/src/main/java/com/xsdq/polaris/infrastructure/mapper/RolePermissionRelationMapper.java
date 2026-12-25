@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026/9/9 16:00
  */
 @Mapper
-public interface RolePermissionRelationMapper {
+public interface RolePermissionRelationMapper extends RelationMapper {
 
 	Set<Long> selectPermissionIdsByRoleId(Long roleId);
 }

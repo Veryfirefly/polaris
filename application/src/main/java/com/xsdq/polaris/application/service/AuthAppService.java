@@ -10,7 +10,7 @@ import com.xsdq.polaris.domain.model.user.Account;
 import com.xsdq.polaris.domain.model.user.User;
 import com.xsdq.polaris.domain.repository.UserRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
 
 /**
  * 认证应用服务: 加载登录所需的用户聚合信息(用户 + 角色 + 细粒度权限).
@@ -36,7 +36,7 @@ public class AuthAppService {
 	 * @return 用户DTO(含角色与权限).
 	 * @throws BizException 用户不存在({@link BizCode#USER_NOT_FOUND})或已被禁用({@link BizCode#USER_FROZEN}).
 	 */
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public UserDTO loadUserForAuth(String account) {
 		User user = userRepository.findByAccount(Account.of(account))
 				.orElseThrow(() -> new BizException(BizCode.USER_NOT_FOUND, "用户名或密码错误"));

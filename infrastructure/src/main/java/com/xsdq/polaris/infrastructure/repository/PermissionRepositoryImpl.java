@@ -3,17 +3,19 @@ package com.xsdq.polaris.infrastructure.repository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import static com.xsdq.polaris.infrastructure.repository.RelationHistory.Relation.DEPENDENCY;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.xsdq.polaris.application.security.OperatorContext;
 import com.xsdq.polaris.domain.model.role.Permission;
 import com.xsdq.polaris.domain.model.role.PermissionEntity;
 import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
+import com.xsdq.polaris.infrastructure.mapper.PermissionDependencyMapper;
 import com.xsdq.polaris.infrastructure.mapper.PermissionMapper;
 import com.xsdq.polaris.infrastructure.persistence.PermissionPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.PermissionAssembler;
+import com.xsdq.polaris.infrastructure.repository.support.RelationSynchronizer;
 
 import org.springframework.stereotype.Repository;
 
@@ -22,11 +24,14 @@ public class PermissionRepositoryImpl implements PermissionRepository {
 
     private final PermissionMapper permissionMapper;
 
-    private final RelationHistory history;
+    private final RelationSynchronizer dependencies;
+    private final OperatorContext operator;
 
-    public PermissionRepositoryImpl(PermissionMapper permissionMapper, RelationHistory history) {
-        this.history = history;
+    public PermissionRepositoryImpl(PermissionMapper permissionMapper, PermissionDependencyMapper dependencies,
+                                    OperatorContext operator) {
         this.permissionMapper = permissionMapper;
+        this.dependencies = new RelationSynchronizer(dependencies);
+        this.operator = operator;
     }
 
     @Override
@@ -59,7 +64,7 @@ public class PermissionRepositoryImpl implements PermissionRepository {
     }
 
     private List<Permission> assemble(List<PermissionPO> records) {
-        var links = history.load(DEPENDENCY, records.stream().map(PermissionPO::getId).toList());
+        var links = dependencies.load(records.stream().map(PermissionPO::getId).toList());
         return records.stream().map(po -> PermissionAssembler.toDomain(po,
                 links.getOrDefault(po.getId(), Set.of()))).toList();
     }
@@ -68,13 +73,13 @@ public class PermissionRepositoryImpl implements PermissionRepository {
     public PermissionId save(Permission permission) {
         PermissionPO po = PermissionAssembler.toPO(permission);
         permissionMapper.insertOrUpdate(po);
-        history.sync(DEPENDENCY, po.getId(), permission.dependencies().stream()
-                .map(PermissionId::value).collect(Collectors.toSet()));
+        dependencies.sync(po.getId(), permission.dependencies().stream()
+                .map(PermissionId::value).collect(Collectors.toSet()), operator.currentId().value());
         return PermissionId.of(po.getId());
     }
 
     @Override
     public void remove(Permission permission) {
-        history.archive(permissionMapper, permission.getId().value());
+        permissionMapper.archiveById(permission.getId().value(), operator.currentId().value());
     }
 }

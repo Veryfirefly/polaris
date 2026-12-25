@@ -2,13 +2,13 @@ package com.xsdq.polaris.infrastructure.repository;
 
 import java.util.Collection;
 import java.util.List;
-import static com.xsdq.polaris.infrastructure.repository.RelationHistory.Relation.ROLE_PERMISSION;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xsdq.polaris.application.security.OperatorContext;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 import com.xsdq.polaris.common.response.PageData;
@@ -18,8 +18,11 @@ import com.xsdq.polaris.domain.model.role.RoleId;
 import com.xsdq.polaris.domain.model.tenant.TenantId;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 import com.xsdq.polaris.infrastructure.mapper.RoleMapper;
+import com.xsdq.polaris.infrastructure.mapper.RolePermissionRelationMapper;
+import com.xsdq.polaris.infrastructure.mapper.UserRoleRelationMapper;
 import com.xsdq.polaris.infrastructure.persistence.RolePO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.RoleAssembler;
+import com.xsdq.polaris.infrastructure.repository.support.RelationSynchronizer;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
@@ -29,11 +32,16 @@ import org.springframework.util.StringUtils;
 public class RoleRepositoryImpl implements RoleRepository {
 
     private final RoleMapper roleMapper;
-    private final RelationHistory history;
+    private final RelationSynchronizer rolePermissions;
+    private final UserRoleRelationMapper userRoles;
+    private final OperatorContext operator;
 
-    public RoleRepositoryImpl(RoleMapper roleMapper, RelationHistory history) {
+    public RoleRepositoryImpl(RoleMapper roleMapper, RolePermissionRelationMapper rolePermissions,
+                              UserRoleRelationMapper userRoles, OperatorContext operator) {
         this.roleMapper = roleMapper;
-        this.history = history;
+        this.rolePermissions = new RelationSynchronizer(rolePermissions);
+        this.userRoles = userRoles;
+        this.operator = operator;
     }
 
     @Override
@@ -93,8 +101,8 @@ public class RoleRepositoryImpl implements RoleRepository {
 
         // 使用数据库自增id时, 新建Role对象只有当执行数据库成功(insert/update)时才会分配id,
         // 所以此处建议使用po对象的主键id.
-        history.sync(ROLE_PERMISSION, rolePO.getId(), role.getPermissionIds().stream()
-                .map(PermissionId::value).collect(Collectors.toSet()));
+        rolePermissions.sync(rolePO.getId(), role.getPermissionIds().stream()
+                .map(PermissionId::value).collect(Collectors.toSet()), operator.currentId().value());
         return RoleId.of(rolePO.getId());
     }
 
@@ -102,13 +110,14 @@ public class RoleRepositoryImpl implements RoleRepository {
     public void remove(Role role) {
         role.requireRemovable();
         long id = role.getRoleId().value();
-        history.sync(ROLE_PERMISSION, id, Set.of());
-        history.archiveRoleMembers(id);
-        history.archive(roleMapper, id);
+        long actorId = operator.currentId().value();
+        rolePermissions.sync(id, Set.of(), actorId);
+        userRoles.archiveByRoleId(id, actorId);
+        roleMapper.archiveById(id, actorId);
     }
 
     private List<Role> assembleCompleteRole(List<RolePO> records) {
-        var granted = history.load(ROLE_PERMISSION, records.stream().map(RolePO::getId).toList());
+        var granted = rolePermissions.load(records.stream().map(RolePO::getId).toList());
         return records.stream().map(po -> RoleAssembler.toDomain(po,
                 granted.getOrDefault(po.getId(), Set.of()), Set.of())).toList();
     }

@@ -1,13 +1,13 @@
 package com.xsdq.polaris.infrastructure.repository;
 
 import java.util.List;
-import static com.xsdq.polaris.infrastructure.repository.RelationHistory.Relation.USER_ROLE;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xsdq.polaris.application.security.OperatorContext;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 import com.xsdq.polaris.common.response.PageData;
@@ -22,6 +22,7 @@ import com.xsdq.polaris.infrastructure.mapper.UserMapper;
 import com.xsdq.polaris.infrastructure.mapper.UserRoleRelationMapper;
 import com.xsdq.polaris.infrastructure.persistence.UserPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.UserAssembler;
+import com.xsdq.polaris.infrastructure.repository.support.RelationSynchronizer;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
@@ -35,48 +36,29 @@ import org.springframework.util.StringUtils;
 public class UserRepositoryImpl implements UserRepository {
 
   private final UserMapper userMapper;
-  private final UserRoleRelationMapper userRoleRelationMapper;
-
-  private final RelationHistory history;
+  private final OperatorContext operator;
+  private final RelationSynchronizer userRoles;
 
   public UserRepositoryImpl(UserMapper userMapper, UserRoleRelationMapper userRoleRelationMapper,
-                            RelationHistory history) {
-    this.history = history;
+                            OperatorContext operator) {
     this.userMapper = userMapper;
-	this.userRoleRelationMapper = userRoleRelationMapper;
+    this.operator = operator;
+    this.userRoles = new RelationSynchronizer(userRoleRelationMapper);
   }
 
   @Override
   public Optional<User> findById(UserId id) {
-    UserPO userPO = userMapper.selectById(id.value());
-    if (userPO == null)
-      return Optional.empty();
-
-    Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(id.value());
-
-    return Optional.of(UserAssembler.toDomain(userPO, roleIds));
+    return Optional.ofNullable(userMapper.selectById(id.value())).map(this::assemble);
   }
 
   @Override
   public Optional<User> findByAccount(Account account) {
-    UserPO userPO = userMapper.selectByAccount(account.value());
-    if (userPO == null)
-      return Optional.empty();
-
-    Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId());
-
-    return Optional.of(UserAssembler.toDomain(userPO, roleIds));
+    return Optional.ofNullable(userMapper.selectByAccount(account.value())).map(this::assemble);
   }
 
   @Override
   public Optional<User> findByEmail(Email email) {
-    UserPO userPO = userMapper.selectByEmail(email.address());
-    if (userPO == null)
-      return Optional.empty();
-
-    Set<Long> roleIds = userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId());
-
-    return Optional.of(UserAssembler.toDomain(userPO, roleIds));
+    return Optional.ofNullable(userMapper.selectByEmail(email.address())).map(this::assemble);
   }
 
   @Override
@@ -93,21 +75,22 @@ public class UserRepositoryImpl implements UserRepository {
     wrapper.orderByAsc(UserPO::getId);
 
     Page<UserPO> result = userMapper.selectPage(new Page<>(page, size), wrapper);
-    var roles = history.load(USER_ROLE, result.getRecords().stream().map(UserPO::getId).toList());
-    List<User> users = result.getRecords().stream()
-        .map(po -> UserAssembler.toDomain(po, roles.getOrDefault(po.getId(), Set.of()))).toList();
-
-    return new PageData<>(users, page, size, result.getTotal());
+    return new PageData<>(assemble(result.getRecords()), page, size, result.getTotal());
   }
 
   @Override
   public List<User> findAll() {
-    return userMapper.selectList(null)
-        .stream()
-        .map(userPO -> UserAssembler.toDomain(
-            userPO,
-            userRoleRelationMapper.selectRoleIdsByUserId(userPO.getId())))
-        .toList();
+    return assemble(userMapper.selectList(null));
+  }
+
+  private User assemble(UserPO record) {
+    return UserAssembler.toDomain(record, userRoles.load(record.getId()));
+  }
+
+  private List<User> assemble(List<UserPO> records) {
+    var roles = userRoles.load(records.stream().map(UserPO::getId).toList());
+    return records.stream()
+        .map(po -> UserAssembler.toDomain(po, roles.getOrDefault(po.getId(), Set.of()))).toList();
   }
 
   @Override
@@ -131,13 +114,22 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     long userId = userPO.getId();
-    history.sync(USER_ROLE, userId, user.getRoleIds().stream().map(RoleId::value).collect(Collectors.toSet()));
+    userRoles.sync(userId, user.getRoleIds().stream().map(RoleId::value).collect(Collectors.toSet()),
+        operator.currentId().value());
     return UserId.of(userId);
   }
 
   @Override
+  public boolean advanceSessionVersion(User user) {
+    return userMapper.advanceSessionVersion(user.getUserId().value(), user.getSessionVersion() - 1,
+        user.isNormal()) == 1;
+  }
+
+  @Override
   public void remove(User user) {
-    history.sync(USER_ROLE, user.getUserId().value(), Set.of());
-    history.archive(userMapper, user.getUserId().value());
+    long id = user.getUserId().value();
+    long actorId = operator.currentId().value();
+    userRoles.sync(id, Set.of(), actorId);
+    userMapper.archiveById(id, actorId);
   }
 }

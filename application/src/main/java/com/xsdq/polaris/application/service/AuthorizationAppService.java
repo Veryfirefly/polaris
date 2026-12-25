@@ -13,7 +13,7 @@ import com.xsdq.polaris.domain.model.role.PermissionId;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
 import com.xsdq.polaris.domain.repository.ResourceRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
 
 /**
  * 授权决策的应用服务: 提供"接口路径 + 请求方法 -> 所需权限码"的只读读模型.
@@ -40,7 +40,7 @@ public class AuthorizationAppService {
 	 *
 	 * @return 接口权限定义集合, 没有可用权限时返回空集合
 	 */
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public List<ApiPermissionDTO> listApiPermissions() {
 		List<Resource> resources = resourceRepository.findAll();
 		List<BackendResource> apiResources = resources.stream()

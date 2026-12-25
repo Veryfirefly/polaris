@@ -7,7 +7,8 @@ import com.xsdq.polaris.domain.model.role.*;
 import com.xsdq.polaris.domain.policy.ManagementScope;
 import com.xsdq.polaris.domain.policy.PermissionGraph;
 import com.xsdq.polaris.domain.repository.*;
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
+import com.xsdq.polaris.application.transaction.WriteTransaction;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -27,7 +28,7 @@ public class PermissionManagementService {
     this.access = access;
   }
 
-  @Transactional(readOnly = true)
+  @ReadTransaction
   public List<PermissionDefinitionDTO> list() {
     List<Resource> nodes = resources.findAll();
     var titles = nodes.stream().collect(Collectors.toMap(node -> node.getId().value(), Resource::getTitle));
@@ -46,7 +47,7 @@ public class PermissionManagementService {
     }).toList();
   }
 
-  @Transactional
+  @WriteTransaction(replayable = true)
   public long create(SavePermissionCommand input) {
     ManagementScope scope = access.write("system:permission:manage");
     scope.requireAdmin();
@@ -65,7 +66,7 @@ public class PermissionManagementService {
     return id.value();
   }
 
-  @Transactional(readOnly = true)
+  @ReadTransaction
   public Set<GrantImpactDTO> preview(long id, SavePermissionCommand input) {
     var scope = access.current();
     scope.requireAdmin();
@@ -73,7 +74,7 @@ public class PermissionManagementService {
     return impacts(prepare(permission, input), permission, roles.findAll(), scope);
   }
 
-  @Transactional
+  @WriteTransaction(replayable = true)
   public void update(long id, SavePermissionCommand input) {
     ManagementScope scope = access.write("system:permission:manage");
     scope.requireAdmin();
@@ -120,7 +121,7 @@ public class PermissionManagementService {
     return changes;
   }
 
-  @Transactional
+  @WriteTransaction(replayable = true)
   public void remove(long id) {
     access.write("system:permission:manage").requireAdmin();
     Permission permission = find(id);

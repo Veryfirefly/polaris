@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS tenants
 CREATE TABLE IF NOT EXISTS users
 (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '用户id',
+    session_version BIGINT NOT NULL DEFAULT 0 COMMENT '会话版本',
     account     VARCHAR(64) NOT NULL COMMENT '用户登录账号',
     password    VARCHAR(64) NOT NULL COMMENT '用户密码',
     nickname    VARBINARY(64) NOT NULL COMMENT '用户昵称',
@@ -235,3 +236,21 @@ CREATE TABLE IF NOT EXISTS user_login_history
     INDEX (create_time, tenant_id, user_id),
     INDEX (tenant_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '用户登录表';
+
+CREATE TABLE IF NOT EXISTS cleanup_tasks (
+    id CHAR(36) NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    target_id BIGINT NOT NULL,
+    session_version BIGINT DEFAULT NULL,
+    state VARCHAR(12) NOT NULL DEFAULT 'PENDING',
+    failures INT NOT NULL DEFAULT 0,
+    next_attempt_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    claim_id CHAR(36) DEFAULT NULL,
+    last_error VARCHAR(128) DEFAULT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_cleanup_due (state, next_attempt_at),
+    CONSTRAINT chk_cleanup_kind CHECK (kind IN ('SESSION','ROLE','PERMISSION')),
+    CONSTRAINT chk_cleanup_state CHECK (state IN ('PENDING','RUNNING','DONE','FAILED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事务提交后的会话和缓存清理任务';

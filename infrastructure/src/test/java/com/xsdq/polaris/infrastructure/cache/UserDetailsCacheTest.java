@@ -5,12 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,8 +27,8 @@ public class UserDetailsCacheTest {
   public void fieldValuesRoundTrip() {
     PolarisUserDetails details = sample();
 
-    Map<String, Serializable> fields = UserDetailsCache.toFieldValues(details, objectMapper);
-    PolarisUserDetails restored = UserDetailsCache.fromFieldValues(fields, objectMapper);
+    var fields = UserDetailsCache.toFieldValues(details, objectMapper);
+    PolarisUserDetails restored = objectMapper.convertValue(fields, PolarisUserDetails.class);
 
     assertEquals(details.getId(), restored.getId());
     assertEquals(details.getAccount(), restored.getAccount());
@@ -40,7 +38,10 @@ public class UserDetailsCacheTest {
     assertEquals(details.getContact(), restored.getContact());
     assertEquals(details.getAddress(), restored.getAddress());
     assertEquals(details.getAvatar(), restored.getAvatar());
-    assertEquals(details.getToken(), restored.getToken());
+    assertEquals(details.getSessionId(), restored.getSessionId());
+    assertEquals(details.getSessionVersion(), restored.getSessionVersion());
+    assertFalse(fields.has("token"));
+    assertNull(restored.getToken());
     assertEquals(details.getUserAgent(), restored.getUserAgent());
     assertEquals(details.getIpAddress(), restored.getIpAddress());
     assertEquals(details.getLoginTimeMs(), restored.getLoginTimeMs());
@@ -55,10 +56,10 @@ public class UserDetailsCacheTest {
     PolarisUserDetails details = sample();
     details.setPassword("encoded-secret");
 
-    Map<String, Serializable> fields = UserDetailsCache.toFieldValues(details, objectMapper);
-    PolarisUserDetails restored = UserDetailsCache.fromFieldValues(fields, objectMapper);
+    var fields = UserDetailsCache.toFieldValues(details, objectMapper);
+    PolarisUserDetails restored = objectMapper.convertValue(fields, PolarisUserDetails.class);
 
-    assertFalse(fields.containsKey("password"));
+    assertFalse(fields.has("password"));
     assertNull(restored.getPassword());
   }
 
@@ -66,11 +67,11 @@ public class UserDetailsCacheTest {
   public void authoritiesAreNeverCached() {
     PolarisUserDetails details = sample();
 
-    Map<String, Serializable> fields = UserDetailsCache.toFieldValues(details, objectMapper);
-    PolarisUserDetails restored = UserDetailsCache.fromFieldValues(fields, objectMapper);
+    var fields = UserDetailsCache.toFieldValues(details, objectMapper);
+    PolarisUserDetails restored = objectMapper.convertValue(fields, PolarisUserDetails.class);
 
     // 权限不落会话: 每次请求重新解析, 保证角色权限变更零延迟生效.
-    assertFalse(fields.containsKey("authorities"));
+    assertFalse(fields.has("authorities"));
     assertNull(restored.getAuthorities());
   }
 
@@ -108,6 +109,8 @@ public class UserDetailsCacheTest {
   private PolarisUserDetails sample() {
     PolarisUserDetails details = new PolarisUserDetails();
     details.setId(1001L);
+    details.setSessionId("session-test");
+    details.setSessionVersion(7);
     details.setAccount("zhangsan");
     details.setNickname("张三");
     details.setStatus((short) 1);

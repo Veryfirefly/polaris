@@ -1,5 +1,7 @@
 package com.xsdq.polaris.infrastructure.persistence;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import java.time.LocalDateTime;
 
@@ -14,6 +16,8 @@ public class UserPO {
   @TableLogic(value = "null", delval = "CURRENT_TIMESTAMP(6)")
   private LocalDateTime deletedAt;
   private Long deletedBy;
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private long sessionVersion;
   @TableId
   private Long id;
   private String account;

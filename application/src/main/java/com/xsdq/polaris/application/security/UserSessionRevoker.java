@@ -1,17 +1,8 @@
 package com.xsdq.polaris.application.security;
 
-/**
- * 用户会话吊销端口: 用户被冻结或删除时, 使已登录会话立即失效.
- *
- * @author XiaoYu
- * @since 2026/12/5 23:30
- */
-public interface UserSessionRevoker {
+import com.xsdq.polaris.domain.model.user.User;
 
-	/**
-	 * 吊销指定用户的登录会话.
-	 *
-	 * @param userId 用户id
-	 */
-	void revoke(long userId);
+public interface UserSessionRevoker {
+  /** 在冻结或删除的同一事务内撤销旧版本，提交后仅清理该版本。 */
+  void revoke(User user);
 }

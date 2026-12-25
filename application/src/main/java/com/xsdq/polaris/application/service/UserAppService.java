@@ -30,7 +30,8 @@ import com.xsdq.polaris.domain.policy.RawPasswordValidatePolicy;
 import com.xsdq.polaris.domain.repository.RoleRepository;
 import com.xsdq.polaris.domain.repository.UserRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.xsdq.polaris.application.transaction.ReadTransaction;
+import com.xsdq.polaris.application.transaction.WriteTransaction;
 
 /**
  * 用户管理的应用服务: 用户列表、创建、修改、状态切换与删除.
@@ -57,7 +58,7 @@ public class UserAppService {
 		this.userSessionRevoker = userSessionRevoker;
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public PageData<UserRecordDTO> retrieveUsers(RetrieveUserQuery query) {
 		PageData<User> page = userRepository.findPage(
 				query.keyword(), query.status(), query.page(), query.size());
@@ -70,26 +71,26 @@ public class UserAppService {
 		return new PageData<>(records, page.page(), page.size(), page.total());
 	}
 
-	@Transactional(readOnly = true)
+	@ReadTransaction
 	public UserRecordDTO retrieveUser(long userId) {
 		return toRecord(findUser(userId), userId, access.current(), roleIndex());
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public UserRecordDTO createUser(CreateUserCommand command) {
+		RawPasswordValidatePolicy.defaultPolicy().validate(command.password());
+		Password encoded = Password.of(passwordEncryptor.encode(command.password()));
 		ManagementScope scope = access.write("system:user:create");
 		var roles = roleIndex();
 		Set<RoleId> requested = roleIdsOf(command.roleIds());
 		scope.checkRoles(UserId.of(0), Set.of(), requested, roles.values());
 		Account account = Account.of(command.account());
-		// 原始密码合法性由领域策略校验(长度/字符组合); 账号唯一性由数据库唯一索引保证.
-		RawPasswordValidatePolicy.defaultPolicy().validate(command.password());
 
 		User user = User.create(
 				UserId.of(0),
 				command.nickname(),
 				account,
-				Password.of(passwordEncryptor.encode(command.password())),
+				encoded,
 				emailOf(command.email()),
 				requested,
 				UserStatus.NORMAL,
@@ -101,7 +102,7 @@ public class UserAppService {
 		return toRecord(user, userId.value(), scope, roles);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public UserRecordDTO updateUser(long userId, UpdateUserCommand command) {
 		ManagementScope scope = access.write("system:user:update");
 		var roles = roleIndex();
@@ -119,7 +120,7 @@ public class UserAppService {
 		return toRecord(user, userId, scope, roles);
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void changeStatus(long userId, ChangeUserStatusCommand command) {
 		ManagementScope scope = access.write("system:user:status");
 		var roles = roleIndex();
@@ -135,19 +136,19 @@ public class UserAppService {
 		userRepository.save(user);
 
 		if (user.getStatus() == UserStatus.FROZEN) {
-			// 提交成功后吊销会话，回滚不会影响用户。
-			userSessionRevoker.revoke(userId);
+			// 同事务推进会话版本，Redis 清理仅发生在提交之后。
+			userSessionRevoker.revoke(user);
 		}
 	}
 
-	@Transactional
+	@WriteTransaction(replayable = true)
 	public void deleteUser(long userId) {
 		ManagementScope scope = access.write("system:user:delete");
 		var roles = roleIndex();
 		User user = managed(userId, scope, roles);
 		protectAdministrator(user, Set.of(), roles);
+		userSessionRevoker.revoke(user);
 		userRepository.remove(user);
-		userSessionRevoker.revoke(userId);
 	}
 
 	private Map<RoleId, Role> roleIndex() {

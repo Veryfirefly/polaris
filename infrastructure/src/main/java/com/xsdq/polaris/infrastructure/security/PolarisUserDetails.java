@@ -32,6 +32,8 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
   private Set<Long> roleIds;
   private boolean systemAdmin;
 
+  private long sessionVersion;
+  private String sessionId;
   private String token;
   private String userAgent;
   private String ipAddress;
