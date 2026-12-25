@@ -1,5 +1,11 @@
 <template>
-  <a-drawer title="权限管理" visible width="min(720px, 100vw)" wrap-class-name="resource-drawer" @close="$emit('close')">
+  <a-drawer
+    title="权限管理"
+    visible
+    width="min(720px, 100vw)"
+    wrap-class-name="resource-drawer permission-manager-drawer"
+    @close="$emit('close')"
+  >
     <div class="manage-permissions">
       <a-input v-model="keyword" allow-clear placeholder="搜索权限名称或权限码">
         <a-icon slot="prefix" type="search" />
@@ -73,9 +79,21 @@ export default {
 </script>
 
 <style lang="less">
+.permission-manager-drawer {
+  .ant-drawer-wrapper-body, .ant-drawer-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ant-drawer-body, .definition-list {
+    flex: 1;
+    min-height: 0;
+  }
+}
 .manage-permissions { display: flex; gap: 12px; margin-bottom: 20px; }
 .definition-list {
-  overflow-x: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
   > div {
     display: grid;
     align-items: center;
@@ -86,6 +104,7 @@ export default {
     border-bottom: 1px solid #e7ecf2;
   }
   .list-head, section { background: #f4f7fa; padding: 12px; }
+  .list-head { position: sticky; top: 0; z-index: 1; }
   small { display: block; color: #65748b; overflow-wrap: anywhere; }
   button { padding: 0; border: 0; background: none; color: #087c5d; text-align: left; cursor: pointer; }
   .remove { color: #e63749; margin-left: 16px; }
