@@ -1,12 +1,17 @@
 import { createLocalVue, mount } from '@vue/test-utils'
+import { readFileSync } from 'fs'
+import { parseComponent } from 'vue-template-compiler'
+import less from 'less'
 import Alert from 'ant-design-vue/lib/alert'
 import Button from 'ant-design-vue/lib/button'
 import Checkbox from 'ant-design-vue/lib/checkbox'
+import Drawer from 'ant-design-vue/lib/drawer'
 import Input from 'ant-design-vue/lib/input'
 import Modal from 'ant-design-vue/lib/modal'
 import Icon from 'ant-design-vue/lib/icon'
 import Select from 'ant-design-vue/lib/select'
 import PermissionEditor from '@/views/system/components/PermissionEditor.vue'
+import PermissionManagerDrawer from '@/views/system/menu/components/PermissionManagerDrawer.vue'
 import SystemPermission from '@/views/system/permission/index.vue'
 import { assignRolePermissions, getRole, listAllRoles, listPermissions } from '@/api/system'
 
@@ -18,7 +23,7 @@ jest.mock('@/api/system', () => ({
 }))
 
 const localVue = createLocalVue()
-for (const plugin of [Alert, Button, Checkbox, Icon, Select, Input, Modal]) localVue.use(plugin)
+for (const plugin of [Alert, Button, Checkbox, Drawer, Icon, Select, Input, Modal]) localVue.use(plugin)
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 let wrapper
@@ -49,6 +54,31 @@ beforeEach(() => {
 afterEach(() => {
   wrapper.destroy()
   jest.clearAllMocks()
+})
+
+it('权限管理抽屉仅列表滚动，搜索栏位于滚动区外且表头吸顶', async () => {
+  wrapper = mount(PermissionManagerDrawer, {
+    localVue,
+    attachTo: document.body,
+    propsData: { permissions: [] }
+  })
+  await flush()
+  // vue-jest 不会把组件的 Less 注入测试页面。
+  const file = require.resolve('@/views/system/menu/components/PermissionManagerDrawer.vue')
+  const { styles } = parseComponent(readFileSync(file, 'utf8'))
+  const style = document.createElement('style')
+  style.textContent = (await less.render(styles[0].content)).css
+  document.head.appendChild(style)
+  try {
+    const drawer = document.querySelector('.resource-drawer')
+    const list = drawer.querySelector('.definition-list')
+    expect(getComputedStyle(drawer.querySelector('.ant-drawer-wrapper-body')).overflow).toBe('hidden')
+    expect(drawer.querySelector('.manage-permissions + .definition-list')).toBe(list)
+    expect(getComputedStyle(list).overflow).toBe('auto')
+    expect(getComputedStyle(list.querySelector('.list-head')).position).toBe('sticky')
+  } finally {
+    style.remove()
+  }
 })
 
 it('新建权限时，依赖选项在弹窗内展开并可多选', async () => {
