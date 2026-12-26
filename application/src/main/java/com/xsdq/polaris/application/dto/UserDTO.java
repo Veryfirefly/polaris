@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.xsdq.polaris.application.security.LoginRestriction;
 import com.xsdq.polaris.domain.model.user.User;
 
 /**
@@ -22,6 +23,7 @@ public record UserDTO(long userId,
 					  String avatar,
 					  short status,
 					  Set<RoleDTO> roles,
+					  LoginRestriction loginRestriction,
 					  LocalDateTime createTime,
 					  LocalDateTime updateTime) {
 
@@ -45,6 +47,7 @@ public record UserDTO(long userId,
 				user.getAvatar(),
 				user.getStatus().getStatus(),
 				roles,
+				LoginRestriction.evaluate(user, roles),
 				user.getCreateTime(),
 				user.getUpdateTime()
 		);

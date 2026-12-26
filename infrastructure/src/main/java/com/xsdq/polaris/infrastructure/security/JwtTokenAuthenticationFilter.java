@@ -55,6 +55,7 @@ public class JwtTokenAuthenticationFilter extends OncePerRequestFilter {
             new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
         authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+        request.setAttribute(PolarisUserDetails.class.getName(), userDetails);
       }
     } catch (JwtException | IllegalArgumentException | AuthenticationException e) {
       // 凭证非法/已过期: 不作为已认证用户, 交由后面的授权链返回401.

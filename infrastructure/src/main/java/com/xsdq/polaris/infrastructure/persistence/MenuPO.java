@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * @since 2025/12/23 16:55
  */
 @Data
-@TableName("menus")
+@TableName("sys_menu")
 public class MenuPO {
 
   @TableLogic(value = "null", delval = "CURRENT_TIMESTAMP(6)")

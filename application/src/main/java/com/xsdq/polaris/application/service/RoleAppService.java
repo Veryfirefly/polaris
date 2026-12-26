@@ -1,5 +1,8 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
+import static com.xsdq.polaris.application.service.AuditFields.snapshot;
+
 import com.xsdq.polaris.domain.policy.ManagementScope;
 import com.xsdq.polaris.domain.policy.PermissionGraph;
 import com.xsdq.polaris.domain.repository.PermissionRepository;
@@ -84,6 +87,7 @@ public class RoleAppService {
 				LocalDateTime.now());
 
 		RoleId roleId = roleRepository.save(role);
+		AuditFacts.change(roleId.value(), java.util.Map.of(), snapshot(role));
 		return toRecord(role, roleId.value(), scope);
 	}
 
@@ -91,16 +95,19 @@ public class RoleAppService {
 	public RoleRecordDTO updateRole(long roleId, UpdateRoleCommand command) {
 		ManagementScope scope = access.write("system:role:update");
 		Role role = managed(roleId, scope);
+		var before = snapshot(role);
 		role.changeName(command.name());
 		role.changeDescription(command.description());
 
 		roleRepository.save(role);
+		AuditFacts.change(roleId, before, snapshot(role));
 		return toRecord(role, roleId, scope);
 	}
 
 	@WriteTransaction(replayable = true)
 	public void changeStatus(long roleId, short status) {
 		Role role = managed(roleId, access.write("system:role:status"));
+		var before = snapshot(role);
 		if (status == RoleStatus.ENABLED.getValue()) {
 			role.enable();
 		} else if (status == RoleStatus.DISABLED.getValue()) {
@@ -109,6 +116,7 @@ public class RoleAppService {
 			throw new BizException(BizCode.BAD_REQUEST, "不支持的角色状态");
 		}
 		roleRepository.save(role);
+		AuditFacts.change(roleId, before, snapshot(role));
 	}
 
 	@WriteTransaction(replayable = true)
@@ -116,6 +124,7 @@ public class RoleAppService {
 		Role role = managed(roleId, access.write("system:role:delete"));
 		role.requireRemovable();
 		roleRepository.remove(role);
+		AuditFacts.change(roleId, snapshot(role), java.util.Map.of());
 	}
 
 	@WriteTransaction(replayable = true)
@@ -126,8 +135,10 @@ public class RoleAppService {
 		Set<PermissionId> target = permissionIdsOf(command.permissionIds());
 		scope.checkGrants(role, target);
 		new PermissionGraph(permissions.findAll()).validate(role, target);
+		var before = snapshot(role);
 		synchronizePermissions(role, target);
 		roleRepository.save(role);
+		AuditFacts.change(roleId, before, snapshot(role));
 	}
 
 	private Role managed(long id, ManagementScope scope) {

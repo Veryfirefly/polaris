@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("permissions")
+@TableName("sys_permission")
 public class PermissionPO {
 
   @TableLogic(value = "null", delval = "CURRENT_TIMESTAMP(6)")

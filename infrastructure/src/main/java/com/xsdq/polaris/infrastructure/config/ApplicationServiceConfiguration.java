@@ -7,6 +7,9 @@ import com.xsdq.polaris.application.service.ManagementAccess;
 import com.xsdq.polaris.application.service.MenuManagementService;
 import com.xsdq.polaris.application.service.PermissionManagementService;
 import com.xsdq.polaris.application.security.UserSessionRevoker;
+import com.xsdq.polaris.application.audit.AuditLogReader;
+import com.xsdq.polaris.application.audit.AuditQueryService;
+import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import com.xsdq.polaris.application.service.AuthAppService;
 import com.xsdq.polaris.application.service.AuthorizationAppService;
 import com.xsdq.polaris.application.service.MenuAppService;
@@ -35,6 +38,11 @@ import org.springframework.context.annotation.Configuration;
 public class ApplicationServiceConfiguration {
 
 	@Bean
+	public AuditQueryService auditQueryService(AuditLogReader reader) {
+		return new AuditQueryService(reader);
+	}
+
+	@Bean
 	public RoleDomainService roleDomainService(RoleRepository roleRepository) {
 		return new RoleDomainService(roleRepository);
 	}
@@ -53,8 +61,12 @@ public class ApplicationServiceConfiguration {
 	}
 
 	@Bean
-	public SessionAppService sessionAppService(UserRepository users, SessionCleanup cleanup) {
-		return new SessionAppService(users, cleanup);
+	public SessionAppService sessionAppService(UserRepository users, SessionCleanup cleanup, UserDetailsCache cache) {
+		return new SessionAppService(users, cleanup, (id, version) -> {
+			var details = cache.find(id, version);
+			return details != null && !details.isExpired() && details.getId() == id
+					&& details.getSessionVersion() == version && details.getSessionId() != null;
+		});
 	}
 
 	@Bean

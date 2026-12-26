@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.AuditTaskMapper">
+    <insert id="enqueue">
+        INSERT INTO infra_audit_task (id, payload) VALUES (#{id}, #{payload})
+    </insert>
+    <sql id="ready">
+        state IN ('PENDING','RUNNING') AND next_attempt_at &lt;= CURRENT_TIMESTAMP(6)
+    </sql>
+    <select id="due" resultType="string">
+        SELECT id FROM infra_audit_task WHERE <include refid="ready"/> ORDER BY next_attempt_at LIMIT 50
+    </select>
+    <update id="claim">
+        UPDATE infra_audit_task SET state = 'RUNNING', claim_id = #{claim},
+            next_attempt_at = DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL 60 SECOND)
+        WHERE id = #{id} AND <include refid="ready"/>
+    </update>
+    <select id="load" resultType="com.xsdq.polaris.infrastructure.mapper.AuditTaskMapper$Task">
+        SELECT payload, failures FROM infra_audit_task WHERE id = #{id} AND claim_id = #{claim}
+    </select>
+    <update id="complete">
+        UPDATE infra_audit_task SET state = 'DONE', payload = NULL, last_error = NULL, claim_id = NULL
+        WHERE id = #{id} AND claim_id = #{claim}
+    </update>
+    <insert id="append">
+        <choose>
+            <when test="e.eventType != null">INSERT INTO audit_user_login_history (event_type,</when>
+            <otherwise>
+                INSERT INTO audit_user_operation (nickname, target_id, operation_name, permission_code,
+                    req_method, url, parameter, response, changes, session_state,
+            </otherwise>
+        </choose>
+        event_id, request_id, create_time, operator_id, user_id, account, ip_addr, user_agent, result,
+        failure_reason, device_type, os, os_version, platform, browser, browser_version, engine, engine_version,
+        country, province, city, district, isp)
+        SELECT
+        <choose>
+            <when test="e.eventType != null">#{e.eventType},</when>
+            <otherwise>
+                #{e.nickname}, #{e.targetId}, #{e.operationName}, #{e.permissionCode},
+                #{e.reqMethod}, #{e.url}, #{e.parameter}, #{e.response}, #{e.changes}, #{e.sessionState},
+            </otherwise>
+        </choose>
+        #{e.eventId}, #{e.requestId}, #{e.createTime}, #{e.operatorId}, #{e.userId}, #{e.account},
+        #{e.ipAddr}, #{e.userAgent}, #{e.result}, #{e.failureReason}, #{env.deviceType}, #{env.os},
+        #{env.osVersion}, #{env.platform}, #{env.browser}, #{env.browserVersion}, #{env.engine},
+        #{env.engineVersion}, #{env.country}, #{env.province}, #{env.city}, #{env.district}, #{env.isp}
+        WHERE NOT EXISTS (
+            SELECT 1 FROM
+            <choose>
+                <when test="e.eventType != null">audit_user_login_history</when>
+                <otherwise>audit_user_operation</otherwise>
+            </choose>
+            WHERE event_id = #{e.eventId}
+        )
+    </insert>
+    <update id="fail">
+        UPDATE infra_audit_task SET failures = failures + 1, claim_id = NULL, last_error = #{error},
+            state = IF(#{terminal}, 'FAILED', 'PENDING'),
+            next_attempt_at = DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL #{delay} SECOND)
+        WHERE id = #{id} AND claim_id = #{claim}
+    </update>
+    <select id="overdue" resultType="long">
+        SELECT COUNT(*) FROM infra_audit_task WHERE state IN ('PENDING','RUNNING')
+          AND next_attempt_at &lt; CURRENT_TIMESTAMP(6) - INTERVAL 1 MINUTE
+    </select>
+    <delete id="purge">
+        DELETE FROM infra_audit_task WHERE state = 'DONE'
+          AND updated_at &lt; CURRENT_TIMESTAMP(6) - INTERVAL 7 DAY LIMIT 1000
+    </delete>
+</mapper>

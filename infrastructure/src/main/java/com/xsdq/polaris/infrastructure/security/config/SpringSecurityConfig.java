@@ -11,13 +11,17 @@ import com.xsdq.polaris.infrastructure.security.DefaultAccessDeniedHandler;
 import com.xsdq.polaris.infrastructure.security.DefaultAuthenticationEntryPoint;
 import com.xsdq.polaris.infrastructure.security.DefaultLogoutSuccessHandler;
 import com.xsdq.polaris.infrastructure.security.JwtTokenAuthenticationFilter;
+import com.xsdq.polaris.infrastructure.security.LoginDeniedException;
+import com.xsdq.polaris.infrastructure.security.PolarisUserDetails;
 import com.xsdq.polaris.infrastructure.security.PolarisUserDetailsService;
 import com.xsdq.polaris.infrastructure.security.TokenManager;
 import com.xsdq.polaris.infrastructure.security.autoconfigure.PolarisSecurityProperties;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -74,6 +78,22 @@ public class SpringSecurityConfig {
   @Bean
   public AccessDeniedHandler accessDeniedHandler(ObjectMapper objectMapper) {
     return new DefaultAccessDeniedHandler(objectMapper);
+  }
+
+  @Bean
+  public DaoAuthenticationProvider loginProvider(UserDetailsService users, PasswordEncoder encoder) {
+    var provider = new DaoAuthenticationProvider(users);
+    provider.setPasswordEncoder(encoder);
+    // 将账号状态检查一并移到密码校验后，避免错误密码暴露冻结或授权状态。
+    var statusChecks = new AccountStatusUserDetailsChecker();
+    provider.setPreAuthenticationChecks(user -> {});
+    provider.setPostAuthenticationChecks(user -> {
+      if (user instanceof PolarisUserDetails details && details.getLoginRestriction() != null) {
+        throw new LoginDeniedException(details.getLoginRestriction());
+      }
+      statusChecks.check(user);
+    });
+    return provider;
   }
 
   @Bean

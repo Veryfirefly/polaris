@@ -13,7 +13,7 @@ import lombok.Data;
  * @since 2025/12/23 16:51
  */
 @Data
-@TableName("roles")
+@TableName("sys_role")
 public class RolePO {
 
   @TableLogic(value = "null", delval = "CURRENT_TIMESTAMP(6)")

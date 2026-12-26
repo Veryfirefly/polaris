@@ -36,7 +36,7 @@
     </sql>
 
     <update id="archiveById">
-        UPDATE menus SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+        UPDATE sys_menu SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
         WHERE id = #{id} AND deleted_at IS NULL
     </update>
 

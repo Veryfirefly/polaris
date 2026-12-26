@@ -2,7 +2,13 @@ package com.xsdq.verification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xsdq.polaris.PolarisApplication;
+import com.xsdq.polaris.application.audit.AuditFacts;
+import com.xsdq.polaris.application.command.AssignRolePermissionsCommand;
+import com.xsdq.polaris.application.service.RoleAppService;
+import com.xsdq.polaris.infrastructure.audit.AuditEvent;
+import com.xsdq.polaris.infrastructure.mapper.AuditTaskMapper;
 import com.xsdq.polaris.application.command.ChangeUserStatusCommand;
+import com.xsdq.polaris.application.command.CreateRoleCommand;
 import com.xsdq.polaris.application.command.CreateUserCommand;
 import com.xsdq.polaris.application.command.SavePermissionCommand;
 import com.xsdq.polaris.application.service.PermissionManagementService;
@@ -80,6 +86,8 @@ public class TransactionProductionIT {
         "--spring.datasource.url=jdbc:mysql://127.0.0.1:" + mysql + "/polaris?useSSL=false&allowPublicKeyRetrieval=true",
         "--spring.datasource.username=root", "--spring.datasource.password=" + password,
         "--spring.data.redis.url=redis://127.0.0.1:" + redis,
+        "--polaris.audit.trusted-proxies=127.0.0.1/32",
+        "--polaris.audit.ipv4-xdb=" + System.getenv().getOrDefault("POLARIS_TEST_XDB", ""),
         "--spring.data.redis.password=", "--polaris.cleanup.poll-ms=3600000",
         "--mybatis-plus.mapper-locations=classpath:/mapper/**.xml,classpath:/verification/Probe.xml",
         "--polaris.security.token.signing-key=" + UUID.randomUUID());
@@ -138,6 +146,217 @@ public class TransactionProductionIT {
     } finally {
       SecurityContextHolder.clearContext();
     }
+  }
+
+  @Test
+  public void loginExplainsRestrictionsOnlyAfterVerifyingThePassword() throws Exception {
+    asAdmin();
+    try (var client = HttpClient.newHttpClient()) {
+      var users = context.getBean(UserAppService.class);
+      var roles = context.getBean(RoleAppService.class);
+      var sql = context.getBean(SqlSession.class);
+      String name = "lg" + UUID.randomUUID().toString().substring(0, 8);
+      String password = "Test5!" + UUID.randomUUID().toString().substring(0, 8);
+      long roleId = roles.createRole(new CreateRoleCommand(name, name, "Login")).roleId();
+      long userId = users.createUser(new CreateUserCommand(name, password, "Login", null, null, null,
+          Set.of(roleId))).userId();
+      String api = "http://127.0.0.1:" + context.getEnvironment().getRequiredProperty("local.server.port") + "/api";
+      var mapper = context.getBean(ObjectMapper.class);
+      String valid = mapper.writeValueAsString(Map.of("account", name, "password", password));
+      String wrong = mapper.writeValueAsString(Map.of("account", name, "password", "wrong"));
+      long query = sql.selectOne("probe.auditQueryPermission");
+      roles.assignPermissions(roleId, new AssignRolePermissionsCommand(Set.of(query)));
+      roles.changeStatus(roleId, (short) 0);
+      long initial = version(userId);
+      assertLoginFailure(client, api, valid, 403, "NO_ENABLED_ROLE", "当前账号没有已启用的角色，请联系管理员");
+      assertLoginFailure(client, api, wrong, 401, "INVALID_PASSWORD", "用户名或密码错误");
+
+      users.changeStatus(userId, new ChangeUserStatusCommand((short) 0));
+      assertLoginFailure(client, api, valid, 403, "ACCOUNT_FROZEN", "当前账号已被冻结，请联系管理员");
+      assertLoginFailure(client, api, wrong, 401, "INVALID_PASSWORD", "用户名或密码错误");
+      users.changeStatus(userId, new ChangeUserStatusCommand((short) 1));
+      assertEquals(initial + 1, version(userId));
+
+      roles.changeStatus(roleId, (short) 1);
+      roles.assignPermissions(roleId, new AssignRolePermissionsCommand(Set.of()));
+      assertLoginFailure(client, api, valid, 403, "NO_PERMISSION", "当前账号的角色没有有效权限，请联系管理员");
+      assertLoginFailure(client, api, wrong, 401, "INVALID_PASSWORD", "用户名或密码错误");
+      roles.assignPermissions(roleId, new AssignRolePermissionsCommand(Set.of(query)));
+      assertEquals(200, call(client, api, "POST", "/auth/login", null, valid).statusCode());
+
+      roles.deleteRole(roleId);
+      long before = version(userId);
+      assertLoginFailure(client, api, valid, 403, "NO_ROLE", "当前账号未分配角色，请联系管理员");
+      assertLoginFailure(client, api, wrong, 401, "INVALID_PASSWORD", "用户名或密码错误");
+      assertEquals(before, version(userId));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
+  }
+
+  private static void assertLoginFailure(HttpClient client, String api, String credentials,
+                                         int status, String reason, String message) throws Exception {
+    var response = call(client, api, "POST", "/auth/login", null, credentials);
+    assertEquals(reason, status, response.statusCode());
+    var body = context.getBean(ObjectMapper.class).readTree(response.body());
+    assertEquals(status == 403 ? 40003 : 40005, body.path("code").asInt());
+    assertEquals(message, body.path("message").asText());
+    assertFalse(body.hasNonNull("data"));
+    var sql = context.getBean(SqlSession.class);
+    String request = trace(response);
+    await(() -> (int) sql.selectOne("probe.loginCount", request) > 0);
+    assertEquals(1, (int) sql.selectOne("probe.loginCount", request));
+    assertEquals("LOGIN_FAILURE", sql.selectOne("probe.sessionEvent", request));
+    assertEquals(reason, sql.selectOne("probe.loginFailureReason", request));
+  }
+
+  @Test
+  public void auditRecordsFinalOutcomesAndHonorsDetailGrants() throws Exception {
+    asAdmin();
+    try (var client = HttpClient.newHttpClient()) {
+      var users = context.getBean(UserAppService.class);
+      var mapper = context.getBean(ObjectMapper.class);
+      var sql = context.getBean(SqlSession.class);
+      String name = "au" + UUID.randomUUID().toString().substring(0, 8);
+      String password = "Test5!" + UUID.randomUUID().toString().substring(0, 8);
+      var user = users.createUser(new CreateUserCommand(name, password, "Audit", null, null, null,
+          users.retrieveUser(1).roleIds()));
+      String api = "http://127.0.0.1:" + context.getEnvironment().getRequiredProperty("local.server.port") + "/api";
+      var wrong = call(client, api, "POST", "/auth/login", null,
+          mapper.writeValueAsString(Map.of("account", name, "password", "wrong")));
+      var unknown = call(client, api, "POST", "/auth/login", null,
+          mapper.writeValueAsString(Map.of("account", "x" + name, "password", "wrong")));
+      assertEquals(401, wrong.statusCode());
+      assertEquals(wrong.body(), unknown.body());
+      var malformed = call(client, api, "POST", "/auth/login", null,
+          mapper.writeValueAsString(Map.of("account", "x", "password", "wrong")));
+      assertEquals(401, malformed.statusCode());
+      assertEquals(wrong.body(), malformed.body());
+      String credentials = mapper.writeValueAsString(Map.of("account", name, "password", password));
+      var first = call(client, api, "POST", "/auth/login", null, credentials);
+      assertEquals(200, first.statusCode());
+      var login = call(client, api, "POST", "/auth/login", null, credentials);
+      String token = "Bearer " + mapper.readTree(login.body()).at("/data/access_token").asText();
+      await(() -> (int) sql.selectOne("probe.loginCount", trace(login)) == 2);
+      await(() -> (int) sql.selectOne("probe.loginCount", trace(wrong)) == 1);
+      var history = call(client, api, "GET", "/system/audit/logins?requestId=" + trace(wrong), token, null);
+      assertEquals(history.body(), 200, history.statusCode());
+      var row = mapper.readTree(history.body()).at("/data/records/0");
+      assertEquals("LOGIN_FAILURE", row.path("eventType").asText());
+      assertFalse(row.has("failureReason"));
+      var details = call(client, api, "GET", "/system/audit/logins/" + row.path("id").asLong(), token, null);
+      assertEquals(details.body(), 200, details.statusCode());
+      var detail = mapper.readTree(details.body()).path("data");
+      assertEquals("INVALID_PASSWORD", detail.path("failureReason").asText());
+      assertEquals("8.8.8.8", detail.path("ipAddr").asText());
+      assertEquals("DESKTOP", detail.path("deviceType").asText());
+      if (System.getenv("POLARIS_TEST_XDB") != null) assertTrue(detail.hasNonNull("country"));
+      assertEquals(user.userId(), detail.path("userId").asLong());
+
+      var created = call(client, api, "POST", "/system/roles", token,
+          mapper.writeValueAsString(Map.of("name", name, "entity", name, "description", "Audit")));
+      assertEquals(created.body(), 200, created.statusCode());
+      long roleId = mapper.readTree(created.body()).at("/data/roleId").asLong();
+      var update = call(client, api, "PUT", "/system/roles/" + roleId, token,
+          mapper.writeValueAsString(Map.of("name", "New" + name, "description", "Audit")));
+      assertEquals(update.body(), 200, update.statusCode());
+      var invalid = call(client, api, "POST", "/system/roles", token, "{");
+      assertEquals(400, invalid.statusCode());
+      var rejected = call(client, api, "POST", "/system/users", token,
+          mapper.writeValueAsString(Map.of("account", name, "password", password,
+              "contact", "13812345678", "nickname", "Test", "roleIds", users.retrieveUser(1).roleIds())));
+      assertEquals(400, rejected.statusCode());
+      await(() -> (int) sql.selectOne("probe.operationCount", trace(rejected)) == 1);
+      await(() -> (int) sql.selectOne("probe.operationCount", trace(invalid)) == 1);
+      await(() -> (int) sql.selectOne("probe.operationCount", trace(update)) == 1);
+      var operations = call(client, api, "GET", "/system/audit/operations?requestId=" + trace(update), token, null);
+      assertEquals(operations.body(), 200, operations.statusCode());
+      var operation = mapper.readTree(operations.body()).at("/data/records/0");
+      assertEquals("修改角色", operation.path("operationName").asText());
+      assertFalse(operation.has("parameter"));
+      String path = "/system/audit/operations/" + operation.path("id").asLong();
+      var changes = call(client, api, "GET", path, token, null);
+      assertEquals(changes.body(), 200, changes.statusCode());
+      var delta = mapper.readTree(mapper.readTree(changes.body()).at("/data/changes").asText());
+      assertEquals(1, delta.size());
+      assertEquals("name", delta.path(0).path("field").asText());
+      assertEquals(name, delta.path(0).path("before").asText());
+      assertEquals("New" + name, delta.path(0).path("after").asText());
+      String masked = sql.selectOne("probe.requestPayload", trace(rejected));
+      assertFalse(masked.contains(password));
+      assertFalse(masked.contains("13812345678"));
+      assertTrue(masked.contains("***"));
+      assertEquals("VALIDATION_FAILURE", sql.selectOne("probe.outcome", trace(invalid)));
+      assertEquals(0, (int) sql.selectOne("probe.operationCount", trace(operations)));
+      assertEquals(0, (int) sql.selectOne("probe.operationCount", trace(login)));
+
+      long query = sql.selectOne("probe.auditQueryPermission");
+      var role = context.getBean(RoleAppService.class);
+      role.assignPermissions(roleId, new AssignRolePermissionsCommand(Set.of(query)));
+      var reader = users.createUser(new CreateUserCommand("r" + name, password, "Reader", null, null, null, Set.of(roleId)));
+      var signIn = call(client, api, "POST", "/auth/login", null,
+          mapper.writeValueAsString(Map.of("account", "r" + name, "password", password)));
+      String limited = "Bearer " + mapper.readTree(signIn.body()).at("/data/access_token").asText();
+      var page = call(client, api, "GET", "/system/audit/operations?size=2", limited, null);
+      assertEquals(page.body(), 200, page.statusCode());
+      var denied = call(client, api, "GET", path, limited, null);
+      assertEquals(403, denied.statusCode());
+      await(() -> (int) sql.selectOne("probe.operationCount", trace(denied)) == 1);
+      assertEquals("ACCESS_DENIED", sql.selectOne("probe.outcome", trace(denied)));
+      var deletion = call(client, api, "DELETE", "/system/users/" + reader.userId(), token, null);
+      assertEquals(deletion.body(), 200, deletion.statusCode());
+      await(() -> (int) sql.selectOne("probe.loginCount", trace(deletion)) == 1);
+      await(() -> (int) sql.selectOne("probe.operationCount", trace(deletion)) == 1);
+      assertEquals("FORCED_LOGOUT", sql.selectOne("probe.sessionEvent", trace(deletion)));
+      assertEquals(0, (int) sql.selectOne("probe.doneWithPayload"));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
+  }
+
+  private static String trace(HttpResponse<?> response) {
+    return response.headers().firstValue("X-Request-Id").orElseThrow();
+  }
+
+  private static HttpResponse<String> call(HttpClient client, String api, String method, String path,
+                                           String token, String body) throws Exception {
+    var request = HttpRequest.newBuilder(URI.create(api + path)).header("Content-Type", "application/json")
+        .header("X-Forwarded-For", "8.8.8.8")
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0.0.0");
+    if (token != null) request.header("Authorization", token);
+    return client.send(request.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+        : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  @Test
+  public void auditRecoveryKeepsFailedPayloadAndPurgesOnlyExpiredCompletions() throws Exception {
+    var sql = context.getBean(SqlSession.class);
+    String id = UUID.randomUUID().toString();
+    String request = UUID.randomUUID().toString();
+    var mapper = context.getBean(AuditTaskMapper.class);
+    mapper.enqueue(id, "{}");
+    await(() -> "PENDING:1:1".equals(sql.selectOne("probe.auditState", id)));
+    sql.update("probe.expireAudit", id);
+    await(() -> "FAILED:8:1".equals(sql.selectOne("probe.auditState", id)));
+    mapper.purge();
+    assertEquals("FAILED:8:1", sql.selectOne("probe.auditState", id));
+    var event = new AuditEvent(id, request, java.time.LocalDateTime.now(), null, null, "unknown",
+        "Test", "127.0.0.1", null, "FAILURE", "ACCOUNT_NOT_FOUND", "LOGIN_FAILURE",
+        null, null, null, null, null, null, null, null, null);
+    sql.update("probe.correctAudit", Map.of("id", id,
+        "payload", context.getBean(ObjectMapper.class).writeValueAsString(event)));
+    await(() -> "DONE:0:0".equals(sql.selectOne("probe.auditState", id)));
+    assertEquals(0, mapper.claim(id, UUID.randomUUID().toString()));
+    assertEquals(1, (int) sql.selectOne("probe.loginCount", request));
+    mapper.purge();
+    assertEquals("DONE:0:0", sql.selectOne("probe.auditState", id));
+    sql.update("probe.ageDone", id);
+    mapper.purge();
+    assertNull(sql.selectOne("probe.auditState", id));
+    assertEquals(1, (int) sql.selectOne("probe.loginCount", request));
+    mapper.enqueue(id, context.getBean(ObjectMapper.class).writeValueAsString(event));
+    await(() -> "DONE:0:0".equals(sql.selectOne("probe.auditState", id)));
+    assertEquals(1, (int) sql.selectOne("probe.loginCount", request));
   }
 
   @Test
@@ -276,7 +495,11 @@ public class TransactionProductionIT {
       redis.stop();
       assertThrows(RuntimeException.class, () -> login(tokens, candidate));
       assertEquals(version, version(2));
-      service.changeStatus(2, new ChangeUserStatusCommand((short) 0));
+      try (var facts = AuditFacts.open()) {
+        service.changeStatus(2, new ChangeUserStatusCommand((short) 0));
+        assertEquals("UNKNOWN", facts.sessionState());
+        assertTrue(facts.sessions().isEmpty());
+      }
       assertEquals(version + 1, version(2));
       assertNull(tokens.getUserDetails(winner));
       await(() -> "PENDING:1".equals(task(version)));

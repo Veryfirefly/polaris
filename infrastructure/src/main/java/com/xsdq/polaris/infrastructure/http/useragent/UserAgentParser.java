@@ -9,6 +9,14 @@ import org.springframework.util.StringUtils;
  */
 public class UserAgentParser {
 
+  public static String deviceType(String raw, UserAgent parsed) {
+    String agent = raw.toLowerCase(java.util.Locale.ROOT);
+    if (agent.contains("ipad") || agent.contains("tablet")
+        || agent.contains("android") && !agent.contains("mobile")) return "TABLET";
+    if (parsed.isMobile() || agent.contains("mobile") || agent.contains("iphone")) return "MOBILE";
+    return parsed.getOs().isUnknown() && parsed.getPlatform().isUnknown() ? "UNKNOWN" : "DESKTOP";
+  }
+
   private static final String USER_AGENT_HEADER = "User-Agent";
 
   public static UserAgent parse(HttpServletRequest request) {

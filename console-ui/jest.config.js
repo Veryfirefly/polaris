@@ -11,6 +11,9 @@ module.exports = {
     '^.+\\.jsx?$': 'babel-jest'
   },
   moduleNameMapper: {
+    // 按需加载入口在 Jest 中使用 Ant Design Vue 的 CommonJS 版本。
+    '^ant-design-vue/es/(.+)/style$': 'jest-transform-stub',
+    '^ant-design-vue/es/(.+)$': 'ant-design-vue/lib/$1',
     '^@/(.*)$': '<rootDir>/src/$1'
   },
   snapshotSerializers: [

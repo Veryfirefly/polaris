@@ -65,9 +65,10 @@ public class ResourceRepositoryImpl implements ResourceRepository {
 	}
 
 	@Override
-	public void save(Resource menu) {
+	public ResourceId save(Resource menu) {
 		MenuPO menuPO = MenuAssembler.toPO(menu);
 		menuMapper.insertOrUpdate(menuPO);
+		return ResourceId.of(menuPO.getId());
 	}
 
 	@Override

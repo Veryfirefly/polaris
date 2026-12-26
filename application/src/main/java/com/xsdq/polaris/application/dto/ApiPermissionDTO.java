@@ -9,5 +9,8 @@ package com.xsdq.polaris.application.dto;
  * @author XiaoYu
  * @since 2026/12/2 22:55
  */
-public record ApiPermissionDTO(String path, String method, String permissionCode) {
+public record ApiPermissionDTO(String path, String method, String permissionCode, String title) {
+  public ApiPermissionDTO(String path, String method, String permissionCode) {
+    this(path, method, permissionCode, null);
+  }
 }

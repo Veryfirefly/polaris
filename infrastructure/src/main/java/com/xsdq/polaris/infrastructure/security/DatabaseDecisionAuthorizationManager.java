@@ -71,7 +71,7 @@ public class DatabaseDecisionAuthorizationManager
         ? ServletRequestPathUtils.getParsedRequestPath(request)
         : ServletRequestPathUtils.parseAndCache(request)).pathWithinApplication();
     PathPattern best = null;
-    String required = null;
+    ApiPermissionDTO matched = null;
     for (ApiPermissionDTO rule : apiPermissions) {
       if (!rule.method().equals(request.getMethod())) continue;
       PathPattern pattern = SpringApiPatterns.parse(rule.path());
@@ -79,11 +79,13 @@ public class DatabaseDecisionAuthorizationManager
       int order = best == null ? -1 : PathPattern.SPECIFICITY_COMPARATOR.compare(pattern, best);
       if (order < 0) {
         best = pattern;
-        required = rule.permissionCode();
+        matched = rule;
       } else if (order == 0) {
-        required = null; // 历史数据中同级规则冲突，拒绝访问
+        matched = null; // 历史数据中同级规则冲突，拒绝访问
       }
     }
+    request.setAttribute(ApiPermissionDTO.class.getName(), matched);
+    String required = matched == null ? null : matched.permissionCode();
     return new AuthorizationDecision(required != null && hasAuthority(authentication, required));
   }
 

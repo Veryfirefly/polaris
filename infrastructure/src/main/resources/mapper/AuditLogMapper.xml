@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.AuditLogMapper">
+    <sql id="table">
+        <choose>
+            <when test="login">audit_user_login_history</when>
+            <otherwise>audit_user_operation</otherwise>
+        </choose>
+    </sql>
+    <sql id="summary">
+        id, create_time, request_id, account,
+        <choose>
+            <when test="login">NULL nickname, event_type, NULL operation_name, NULL req_method,</when>
+            <otherwise>CONVERT(nickname USING utf8mb4) nickname, NULL event_type, operation_name, req_method,</otherwise>
+        </choose>
+        ip_addr, country, province, city, result
+    </sql>
+    <sql id="filtered">
+        FROM <include refid="table"/>
+        <where>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (INSTR(account, #{q.keyword}) > 0
+                <if test="!login">OR INSTR(CONVERT(nickname USING utf8mb4), #{q.keyword}) > 0</if>)
+            </if>
+            <if test="q.ip != null and q.ip != ''">AND ip_addr = #{q.ip}</if>
+            <if test="q.start != null">AND create_time >= #{q.start}</if>
+            <if test="q.end != null">AND create_time &lt; DATE_ADD(#{q.end}, INTERVAL 1 DAY)</if>
+            <if test="q.result != null and q.result != ''">AND result = #{q.result}</if>
+            <if test="q.requestId != null and q.requestId != ''">AND request_id = #{q.requestId}</if>
+            <if test="login and q.eventType != null and q.eventType != ''">AND event_type = #{q.eventType}</if>
+            <if test="!login and q.operationName != null and q.operationName != ''">
+                AND INSTR(operation_name, #{q.operationName}) > 0
+            </if>
+        </where>
+    </sql>
+    <select id="list" resultType="com.xsdq.polaris.application.audit.AuditLog">
+        <bind name="offset" value="q.offset()"/>
+        SELECT <include refid="summary"/> <include refid="filtered"/>
+        ORDER BY create_time DESC, id DESC LIMIT #{q.size} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filtered"/>
+    </select>
+    <select id="detail" resultType="com.xsdq.polaris.application.audit.AuditLog$Detail">
+        SELECT <include refid="summary"/>, event_id, user_id, operator_id, failure_reason, user_agent,
+               device_type, os, os_version, platform, browser, browser_version, engine, engine_version, district, isp,
+        <choose>
+            <when test="login">
+                NULL target_id, NULL url, NULL permission_code, NULL parameter, NULL response, NULL changes, NULL session_state
+            </when>
+            <otherwise>
+                target_id, SUBSTRING_INDEX(url, '?', 1) AS url, permission_code,
+                IF(legacy_payload = 1, NULL, parameter) AS parameter,
+                IF(legacy_payload = 1, NULL, response) AS response, changes, session_state
+            </otherwise>
+        </choose>
+        FROM <include refid="table"/> WHERE id = #{id}
+    </select>
+</mapper>

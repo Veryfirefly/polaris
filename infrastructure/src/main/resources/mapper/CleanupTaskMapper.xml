@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.xsdq.polaris.infrastructure.mapper.CleanupTaskMapper">
     <insert id="enqueue">
-        INSERT INTO cleanup_tasks (id, kind, target_id, session_version)
+        INSERT INTO infra_cleanup_task (id, kind, target_id, session_version)
         VALUES (#{id}, #{kind}, #{targetId}, #{sessionVersion})
     </insert>
 
@@ -11,35 +11,35 @@
     </sql>
 
     <select id="due" resultType="string">
-        SELECT id FROM cleanup_tasks WHERE <include refid="eligible"/>
+        SELECT id FROM infra_cleanup_task WHERE <include refid="eligible"/>
         ORDER BY next_attempt_at, id LIMIT 50
     </select>
 
     <update id="claim">
-        UPDATE cleanup_tasks SET state = 'RUNNING', claim_id = #{claim},
+        UPDATE infra_cleanup_task SET state = 'RUNNING', claim_id = #{claim},
             next_attempt_at = TIMESTAMPADD(SECOND, 60, CURRENT_TIMESTAMP(6))
         WHERE id = #{id} AND <include refid="eligible"/>
     </update>
 
     <select id="findClaim" resultType="com.xsdq.polaris.infrastructure.transaction.CleanupTask">
         SELECT id, kind, target_id, session_version, failures
-        FROM cleanup_tasks WHERE id = #{id} AND claim_id = #{claim}
+        FROM infra_cleanup_task WHERE id = #{id} AND claim_id = #{claim}
     </select>
 
     <update id="complete">
-        UPDATE cleanup_tasks SET state = 'DONE', claim_id = NULL, last_error = NULL
+        UPDATE infra_cleanup_task SET state = 'DONE', claim_id = NULL, last_error = NULL
         WHERE id = #{id} AND claim_id = #{claim}
     </update>
 
     <update id="fail">
-        UPDATE cleanup_tasks SET state = IF(#{terminal}, 'FAILED', 'PENDING'),
+        UPDATE infra_cleanup_task SET state = IF(#{terminal}, 'FAILED', 'PENDING'),
             next_attempt_at = TIMESTAMPADD(SECOND, #{delay}, CURRENT_TIMESTAMP(6)),
             failures = failures + 1, claim_id = NULL, last_error = #{error}
         WHERE id = #{id} AND claim_id = #{claim}
     </update>
 
     <select id="overdueCount" resultType="long">
-        SELECT COUNT(*) FROM cleanup_tasks
+        SELECT COUNT(*) FROM infra_cleanup_task
         WHERE state IN ('PENDING','RUNNING')
           AND next_attempt_at &lt; TIMESTAMPADD(MINUTE, -5, CURRENT_TIMESTAMP(6))
     </select>

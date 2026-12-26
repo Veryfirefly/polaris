@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS polaris;
 
 USE polaris;
 
-CREATE TABLE IF NOT EXISTS tenants
+CREATE TABLE IF NOT EXISTS sys_tenant
 (
     id           BIGINT        NOT NULL COMMENT '租户id',
     name         VARBINARY(64) NOT NULL COMMENT '租户名称',
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS tenants
     UNIQUE KEY uk_name (name)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci;
 
-CREATE TABLE IF NOT EXISTS users
+CREATE TABLE IF NOT EXISTS sys_user
 (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '用户id',
     session_version BIGINT NOT NULL DEFAULT 0 COMMENT '会话版本',
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS users
     KEY union_key(account, nickname, create_time)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci;
 
-CREATE TABLE IF NOT EXISTS roles
+CREATE TABLE IF NOT EXISTS sys_role
 (
     id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '角色id',
     name        VARBINARY(32) NOT NULL COMMENT '角色权限名称',
@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS roles
     UNIQUE KEY uk_system_admin (admin_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '角色表';
 
-CREATE TABLE IF NOT EXISTS menus
+CREATE TABLE IF NOT EXISTS sys_menu
 (
     id              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '资源id',
     parent_id       BIGINT                 DEFAULT 0 COMMENT '父级菜单id, 0为顶级菜单',
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS menus
     UNIQUE KEY uk_endpoint (method, url, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '菜单表';
 
-CREATE TABLE IF NOT EXISTS permissions
+CREATE TABLE IF NOT EXISTS sys_permission
 (
     id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '权限id',
     name        VARBINARY(64) NOT NULL COMMENT '权限名称',
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS permissions
     UNIQUE KEY uk_code (code, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '权限表';
 
-CREATE TABLE IF NOT EXISTS tenant_menu_config
+CREATE TABLE IF NOT EXISTS sys_tenant_menu_config
 (
     tenant_id BIGINT  NOT NULL COMMENT '租户id',
     menu_id   BIGINT  NOT NULL COMMENT '菜单id',
@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS tenant_menu_config
     PRIMARY KEY (tenant_id, menu_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '租户菜单配置表';
 
-CREATE TABLE IF NOT EXISTS user_role_relations
+CREATE TABLE IF NOT EXISTS sys_user_role_relation
 (
     user_id     BIGINT    NOT NULL COMMENT '用户id',
     role_id     BIGINT    NOT NULL COMMENT '角色id',
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS user_role_relations
     KEY idx_reverse (role_id, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '用户角色表关联';
 
-CREATE TABLE IF NOT EXISTS role_menu_relations
+CREATE TABLE IF NOT EXISTS sys_role_menu_relation
 (
     role_id     BIGINT    NOT NULL COMMENT '角色id',
     menu_id     BIGINT    NOT NULL COMMENT '菜单id',
@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS role_menu_relations
     KEY idx_reverse (menu_id, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色菜单表关联';
 
-CREATE TABLE IF NOT EXISTS role_permission_relations
+CREATE TABLE IF NOT EXISTS sys_role_permission_relation
 (
     role_id       BIGINT    NOT NULL COMMENT '角色id',
     permission_id BIGINT    NOT NULL COMMENT '权限id',
@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS role_permission_relations
     KEY idx_reverse (permission_id, active_key)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '角色权限表关联';
 
-CREATE TABLE IF NOT EXISTS permission_dependencies
+CREATE TABLE IF NOT EXISTS sys_permission_dependency
 (
     permission_id BIGINT NOT NULL,
     required_id BIGINT NOT NULL,
@@ -184,60 +184,85 @@ CREATE TABLE IF NOT EXISTS permission_dependencies
     CHECK (permission_id <> required_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '权限依赖历史';
 
-CREATE TABLE IF NOT EXISTS operation_log
-(
-    id BIGINT NOT NULL  AUTO_INCREMENT COMMENT '自增长id',
-    user_id BIGINT NOT NULL COMMENT '用户id',
-    account VARCHAR(64) NOT NULL COMMENT '用户账号',
-    nickname VARBINARY(64) NOT NULL COMMENT '用户昵称',
-    tenant_id   BIGINT NOT NULL COMMENT '租户id',
-    tenant_name VARBINARY(64) NOT NULL COMMENT '租户名称',
-    os VARCHAR(64) DEFAULT NULL COMMENT '操作系统',
-    os_version  VARCHAR(64) DEFAULT NULL COMMENT '操作系统版本号',
-    platform VARCHAR(64) DEFAULT NULL COMMENT '操作系统平台',
-    browser VARCHAR(64) DEFAULT NULL COMMENT '浏览器型号',
-    browser_version VARCHAR(64) DEFAULT NULL COMMENT '浏览器版本',
-    engine VARCHAR(64) DEFAULT NULL COMMENT '引擎型号',
-    engine_version VARCHAR(64) DEFAULT NULL COMMENT '引擎版本',
-    ip_addr VARCHAR(64) DEFAULT NULL COMMENT 'ip地址',
-    geo_location VARCHAR(64) DEFAULT NULL COMMENT '地理位置',
-    url VARCHAR(256) NOT NULL COMMENT '请求地址',
-    req_method VARCHAR(32) NOT NULL COMMENT 'http请求方法',
-    parameter VARCHAR(2048) DEFAULT NULL COMMENT '请求参数',
-    response  VARCHAR(2048) DEFAULT NULL COMMENT '返回结果',
-    status TINYINT NOT NULL DEFAULT 0 COMMENT '操作状态, 0: 异常, 1: 正常',
-    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    INDEX (create_time, user_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '登录历史表';
+CREATE TABLE IF NOT EXISTS audit_user_login_history (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT DEFAULT NULL,
+    account VARCHAR(128) NOT NULL,
+    event_id CHAR(36) NOT NULL,
+    request_id CHAR(36) NOT NULL,
+    operator_id BIGINT DEFAULT NULL,
+    result VARCHAR(24) NOT NULL,
+    failure_reason VARCHAR(64) DEFAULT NULL,
+    user_agent VARCHAR(512) DEFAULT NULL,
+    device_type VARCHAR(16) NOT NULL DEFAULT 'UNKNOWN',
+    district VARCHAR(64) DEFAULT NULL,
+    event_type VARCHAR(24) NOT NULL,
+    os VARCHAR(64), os_version VARCHAR(64), platform VARCHAR(64),
+    browser VARCHAR(64), browser_version VARCHAR(64), engine VARCHAR(64), engine_version VARCHAR(64),
+    ip_addr VARCHAR(64), country VARCHAR(64), province VARCHAR(64), city VARCHAR(64), isp VARCHAR(64),
+    create_time TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uk_event (event_id),
+    KEY idx_request (request_id),
+    KEY idx_user_time (user_id, create_time),
+    KEY idx_ip_time (ip_addr, create_time),
+    KEY idx_result_time (result, create_time),
+    KEY idx_time (create_time, id),
+    KEY idx_event_time (event_type, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户登录和登出历史';
 
-CREATE TABLE IF NOT EXISTS user_login_history
-(
-    id BIGINT NOT NULL  AUTO_INCREMENT COMMENT '自增长id',
-    user_id BIGINT NOT NULL COMMENT '用户id',
-    account VARCHAR(64) NOT NULL COMMENT '用户账号',
-    tenant_id   BIGINT NOT NULL COMMENT '租户id',
-    os VARCHAR(64) DEFAULT NULL COMMENT '操作系统',
-    os_version  VARCHAR(64) DEFAULT NULL COMMENT '操作系统版本号',
-    platform VARCHAR(64) DEFAULT NULL COMMENT '操作系统平台',
-    browser VARCHAR(64) DEFAULT NULL COMMENT '浏览器型号',
-    browser_version VARCHAR(64) DEFAULT NULL COMMENT '浏览器版本',
-    engine VARCHAR(64) DEFAULT NULL COMMENT '引擎型号',
-    engine_version VARCHAR(64) DEFAULT NULL COMMENT '引擎版本',
-    ip_addr VARCHAR(64) DEFAULT NULL COMMENT 'ip地址',
-    country VARCHAR(64) DEFAULT 'unknown' COMMENT '国家',
-    province VARCHAR(64) DEFAULT 'unknown' COMMENT '省份',
-    city    VARCHAR(64) DEFAULT 'unknown' COMMENT '城市',
-    isp     VARCHAR(64) DEFAULT NULL COMMENT '运营商',
-    is_mobile  TINYINT DEFAULT 0 COMMENT '是否移动平台, 0: desktop, 1: mobile',
-    login_status TINYINT NOT NULL DEFAULT 0 COMMENT '操作状态, 0: 登录, 1: 登出, 2: 续签',
-    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    INDEX (create_time, tenant_id, user_id),
-    INDEX (tenant_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 DEFAULT COLLATE utf8mb4_general_ci COMMENT '用户登录表';
+CREATE TABLE IF NOT EXISTS audit_user_operation (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT DEFAULT NULL,
+    account VARCHAR(128) NOT NULL,
+    event_id CHAR(36) NOT NULL,
+    request_id CHAR(36) NOT NULL,
+    operator_id BIGINT DEFAULT NULL,
+    result VARCHAR(24) NOT NULL,
+    failure_reason VARCHAR(64) DEFAULT NULL,
+    user_agent VARCHAR(512) DEFAULT NULL,
+    device_type VARCHAR(16) NOT NULL DEFAULT 'UNKNOWN',
+    district VARCHAR(64) DEFAULT NULL,
+    nickname VARBINARY(128) DEFAULT NULL,
+    target_id BIGINT DEFAULT NULL,
+    operation_name VARCHAR(128) NOT NULL,
+    permission_code VARCHAR(32) DEFAULT NULL,
+    url VARCHAR(512) NOT NULL,
+    req_method VARCHAR(32) NOT NULL,
+    parameter TEXT DEFAULT NULL,
+    response TEXT DEFAULT NULL,
+    changes TEXT DEFAULT NULL,
+    session_state VARCHAR(16) DEFAULT NULL,
+    geo_location VARCHAR(64) DEFAULT NULL COMMENT '历史地址',
+    legacy_payload TINYINT NOT NULL DEFAULT 0 COMMENT '迁入的旧请求与响应仅离线留存',
+    os VARCHAR(64), os_version VARCHAR(64), platform VARCHAR(64),
+    browser VARCHAR(64), browser_version VARCHAR(64), engine VARCHAR(64), engine_version VARCHAR(64),
+    ip_addr VARCHAR(64), country VARCHAR(64), province VARCHAR(64), city VARCHAR(64), isp VARCHAR(64),
+    create_time TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uk_event (event_id),
+    KEY idx_request (request_id),
+    KEY idx_user_time (user_id, create_time),
+    KEY idx_ip_time (ip_addr, create_time),
+    KEY idx_result_time (result, create_time),
+    KEY idx_time (create_time, id),
+    KEY idx_operation_time (operation_name, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户操作审计';
 
-CREATE TABLE IF NOT EXISTS cleanup_tasks (
+CREATE TABLE IF NOT EXISTS infra_audit_task (
+    id CHAR(36) PRIMARY KEY COMMENT '审计事件唯一标识',
+    payload JSON DEFAULT NULL COMMENT '仅保留脱敏数据，成功即清空',
+    state VARCHAR(12) NOT NULL DEFAULT 'PENDING',
+    failures INT NOT NULL DEFAULT 0,
+    next_attempt_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    claim_id CHAR(36) DEFAULT NULL,
+    last_error VARCHAR(128) DEFAULT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    KEY idx_audit_due (state, next_attempt_at),
+    KEY idx_audit_retention (state, updated_at),
+    CHECK (state IN ('PENDING','RUNNING','DONE','FAILED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='异步审计任务';
+
+CREATE TABLE IF NOT EXISTS infra_cleanup_task (
     id CHAR(36) NOT NULL,
     kind VARCHAR(16) NOT NULL,
     target_id BIGINT NOT NULL,

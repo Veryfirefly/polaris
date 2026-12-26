@@ -1,5 +1,8 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
+import static com.xsdq.polaris.application.service.AuditFields.snapshot;
+
 import com.xsdq.polaris.domain.policy.ManagementScope;
 import java.util.Map;
 import java.time.LocalDateTime;
@@ -99,6 +102,7 @@ public class UserAppService {
 		user.changeAddress(command.address());
 
 		UserId userId = userRepository.save(user);
+		AuditFacts.change(userId.value(), java.util.Map.of(), snapshot(user));
 		return toRecord(user, userId.value(), scope, roles);
 	}
 
@@ -107,6 +111,7 @@ public class UserAppService {
 		ManagementScope scope = access.write("system:user:update");
 		var roles = roleIndex();
 		User user = managed(userId, scope, roles);
+		var before = snapshot(user);
 		Set<RoleId> requested = command.roleIds() == null ? Set.copyOf(user.getRoleIds()) : roleIdsOf(command.roleIds());
 		scope.checkRoles(user.getUserId(), user.getRoleIds(), requested, roles.values());
 		protectAdministrator(user, requested, roles);
@@ -117,6 +122,7 @@ public class UserAppService {
 		synchronizeRoles(user, requested);
 
 		userRepository.save(user);
+		AuditFacts.change(userId, before, snapshot(user));
 		return toRecord(user, userId, scope, roles);
 	}
 
@@ -125,6 +131,7 @@ public class UserAppService {
 		ManagementScope scope = access.write("system:user:status");
 		var roles = roleIndex();
 		User user = managed(userId, scope, roles);
+		var before = snapshot(user);
 		if (command.status() == UserStatus.NORMAL.getStatus()) {
 			user.normal();
 		} else if (command.status() == UserStatus.FROZEN.getStatus()) {
@@ -134,6 +141,7 @@ public class UserAppService {
 			throw new BizException(BizCode.BAD_REQUEST, "不支持的用户状态");
 		}
 		userRepository.save(user);
+		AuditFacts.change(userId, before, snapshot(user));
 
 		if (user.getStatus() == UserStatus.FROZEN) {
 			// 同事务推进会话版本，Redis 清理仅发生在提交之后。
@@ -149,6 +157,7 @@ public class UserAppService {
 		protectAdministrator(user, Set.of(), roles);
 		userSessionRevoker.revoke(user);
 		userRepository.remove(user);
+		AuditFacts.change(userId, snapshot(user), java.util.Map.of());
 	}
 
 	private Map<RoleId, Role> roleIndex() {

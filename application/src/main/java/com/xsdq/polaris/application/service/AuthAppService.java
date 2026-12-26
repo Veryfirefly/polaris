@@ -1,5 +1,6 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
 import java.util.Set;
 
 import com.xsdq.polaris.application.dto.RoleDTO;
@@ -34,18 +35,24 @@ public class AuthAppService {
 	 *
 	 * @param account 用户账号.
 	 * @return 用户DTO(含角色与权限).
-	 * @throws BizException 用户不存在({@link BizCode#USER_NOT_FOUND})或已被禁用({@link BizCode#USER_FROZEN}).
+	 * @throws BizException 账号格式错误或用户不存在.
 	 */
 	@ReadTransaction
 	public UserDTO loadUserForAuth(String account) {
-		User user = userRepository.findByAccount(Account.of(account))
+		Account login;
+		try {
+			login = Account.of(account);
+		} catch (IllegalArgumentException invalidAccount) {
+			AuditFacts.failure("INVALID_REQUEST");
+			throw new BizException(BizCode.BAD_CREDENTIALS, "用户名或密码错误");
+		}
+		User user = userRepository.findByAccount(login)
 				.orElseThrow(() -> new BizException(BizCode.USER_NOT_FOUND, "用户名或密码错误"));
 
-		if (!user.isNormal()) {
-			throw new BizException(BizCode.USER_FROZEN, "用户已被禁止访问");
-		}
-
-		Set<RoleDTO> roles = permissionAppService.retrieveEffectiveRoles(user.getRoleIds());
+		AuditFacts.identify(user.getUserId().value());
+		// 保留密码校验所需的信息，冻结账号无需加载权限。
+		Set<RoleDTO> roles = user.isNormal()
+				? permissionAppService.retrieveEffectiveRoles(user.getRoleIds()) : Set.of();
 		return UserDTO.from(user, roles);
 	}
 

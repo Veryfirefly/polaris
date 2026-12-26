@@ -1,5 +1,8 @@
 package com.xsdq.polaris.console.controller.system;
 
+import com.xsdq.polaris.console.audit.AuditOperation;
+import com.xsdq.polaris.console.audit.AuditIgnore;
+
 import com.xsdq.polaris.application.command.SavePermissionCommand;
 import com.xsdq.polaris.application.dto.GrantImpactDTO;
 import com.xsdq.polaris.application.dto.PermissionDefinitionDTO;
@@ -24,22 +27,26 @@ public class SystemPermissionController {
     return Response.ok(permissions.list());
   }
 
+  @AuditOperation
   @PostMapping
   public Response<Long> create(@RequestBody SavePermissionCommand input) {
     return Response.ok(permissions.create(input));
   }
 
+  @AuditIgnore("仅预览授权影响，无持久化变更")
   @PostMapping("/{id}/preview")
   public Response<Set<GrantImpactDTO>> preview(@PathVariable long id, @RequestBody SavePermissionCommand input) {
     return Response.ok(permissions.preview(id, input));
   }
 
+  @AuditOperation
   @PutMapping("/{id}")
   public Response<Void> update(@PathVariable long id, @RequestBody SavePermissionCommand input) {
     permissions.update(id, input);
     return Response.ok();
   }
 
+  @AuditOperation
   @DeleteMapping("/{id}")
   public Response<Void> delete(@PathVariable long id) {
     permissions.remove(id);

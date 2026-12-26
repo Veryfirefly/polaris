@@ -1,5 +1,8 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
+import static com.xsdq.polaris.application.service.AuditFields.snapshot;
+
 import com.xsdq.polaris.application.command.SaveMenuCommand;
 import com.xsdq.polaris.application.dto.MenuRecordDTO;
 import com.xsdq.polaris.application.security.ApiPatternPolicy;
@@ -52,6 +55,7 @@ public class MenuManagementService {
     if (existing != null && type != existing.getType()) throw new IllegalArgumentException("不能更改节点类型");
     if (type == ResourceType.API) scope.requireAdmin();
     List<Resource> nodes = resources.findAll();
+    var before = snapshot(existing);
     Resource node = type == ResourceType.API
         ? api(input, (BackendResource) existing, nodes)
         : page(input, (FrontendResource) existing, type, scope);
@@ -59,7 +63,8 @@ public class MenuManagementService {
     node.changeParentId(ResourceId.of(input.parentId()));
     node.changeRemark(input.remark());
     new ResourceTree(nodes).validate(node);
-    resources.save(node);
+    ResourceId saved = resources.save(node);
+    AuditFacts.change(saved.value(), before, snapshot(node));
   }
 
   private PermissionId enabledPermission(Long id) {
@@ -163,6 +168,7 @@ public class MenuManagementService {
     if (node instanceof FrontendResource link && link.isExternalLink()) scope.checkLinkPermission(link.getPermissionId());
     new ResourceTree(resources.findAll()).requireRemovable(node);
     resources.remove(node);
+    AuditFacts.change(id, snapshot(node), java.util.Map.of());
   }
 
   private Resource find(long id) {

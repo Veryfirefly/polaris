@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS permission_dependencies
 
 START TRANSACTION;
 UPDATE roles SET system_admin = 1 WHERE id = @admin_role_id;
-SOURCE dev/system-resources.sql
+SOURCE dev/migrations/001-system-resources.sql
 
 -- 原授权按业务操作拆分。角色维护权限不会隐式获得授权能力。
 INSERT INTO role_permission_relations (role_id, permission_id, create_by)

@@ -61,6 +61,8 @@ const constantRouterComponents = {
   'NotificationSettings': () => import('@/views/account/settings/Notification'),
 
   // system management
+  'system/audit/login': () => import('@/views/system/audit/LoginHistory'),
+  'system/audit/operation': () => import('@/views/system/audit/OperationHistory'),
   'system/menu/index': () => import('@/views/system/menu/index'),
   'system/user/index': () => import('@/views/system/user/index'),
   'system/role/index': () => import('@/views/system/role/index'),

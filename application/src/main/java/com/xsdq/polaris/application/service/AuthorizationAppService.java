@@ -67,7 +67,7 @@ public class AuthorizationAppService {
 						resource.getBackendUri().path(),
 						resource.getBackendUri().method(),
 						enabledPermissions.containsKey(resource.getPermissionId())
-								? enabledPermissions.get(resource.getPermissionId()).getEntity().entity() : null))
+								? enabledPermissions.get(resource.getPermissionId()).getEntity().entity() : null, resource.getTitle()))
 				.toList();
 	}
 }
