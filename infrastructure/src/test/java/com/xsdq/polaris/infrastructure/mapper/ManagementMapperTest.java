@@ -28,9 +28,9 @@ public class ManagementMapperTest {
   }
 
   @Test public void eachRelationUsesItsOwnTableAndBindsEveryTarget() {
-    checkRelation(UserRoleRelationMapper.class, "user_role_relations");
-    checkRelation(RolePermissionRelationMapper.class, "role_permission_relations");
-    checkRelation(PermissionDependencyMapper.class, "permission_dependencies");
+    checkRelation(UserRoleRelationMapper.class, "sys_user_role_relation");
+    checkRelation(RolePermissionRelationMapper.class, "sys_role_permission_relation");
+    checkRelation(PermissionDependencyMapper.class, "sys_permission_dependency");
   }
 
   private void checkRelation(Class<? extends RelationMapper> mapper, String table) {

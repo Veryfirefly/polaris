@@ -1,5 +1,6 @@
 package com.xsdq.polaris.console.web;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 import com.xsdq.polaris.common.response.Response;
@@ -37,14 +38,16 @@ public class PolarisExceptionAdvice {
 
   @ExceptionHandler(AuthenticationException.class)
   public ResponseEntity<Response<String>> authenticationException(AuthenticationException exception) {
-    log.info("Authentication failed: {}", exception.getMessage());
     AuthenticationFailures.Failure failure = AuthenticationFailures.toFailure(exception);
+    log.info("event=authentication_failed status={} code={} message={}",
+        failure.httpStatus(), failure.body().getCode(), failure.body().getMessage());
     return ResponseEntity.status(failure.httpStatus()).body(failure.body());
   }
 
   @ExceptionHandler(BizException.class)
   public ResponseEntity<Response<Void>> bizException(BizException exception) {
     BizCode bizCode = exception.getBizCode();
+    AuditFacts.failure(bizCode == BizCode.UNAUTHORIZED ? "SESSION_CONFLICT" : "BUSINESS_FAILURE");
     log.info("Business exception: [{}] {}", bizCode.getValue(), exception.getMessage());
     return ResponseEntity.status(toHttpStatus(bizCode))
         .body(Response.error(bizCode, exception.getMessage()));
@@ -62,6 +65,7 @@ public class PolarisExceptionAdvice {
 
   @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
   public ResponseEntity<Response<Void>> duplicateKey() {
+    AuditFacts.failure("BUSINESS_FAILURE");
     return ResponseEntity.badRequest().body(Response.error(BizCode.BAD_REQUEST, "有效记录中已存在相同标识或路径"));
   }
 
@@ -69,6 +73,13 @@ public class PolarisExceptionAdvice {
   public ResponseEntity<Response<Void>> illegalArgumentException(IllegalArgumentException exception) {
     log.info("Illegal argument: {}", exception.getMessage());
     return ResponseEntity.badRequest().body(Response.error(BizCode.BAD_REQUEST, exception.getMessage()));
+  }
+
+  @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+      org.springframework.web.bind.ServletRequestBindingException.class,
+      org.springframework.beans.TypeMismatchException.class, org.springframework.validation.BindException.class})
+  public ResponseEntity<Response<Void>> invalidRequest() {
+    return ResponseEntity.badRequest().body(Response.error(BizCode.BAD_REQUEST, "请求参数不合法"));
   }
 
   @ExceptionHandler(Exception.class)

@@ -35,7 +35,7 @@ public interface ResourceRepository {
 
 	<T extends Resource> Optional<T> findById(ResourceId resourceId);
 
-	void save(Resource menu);
+	ResourceId save(Resource menu);
 
 	default List<BackendResource> findAllBackendResourcesByIds(Collection<ResourceId> resourceIds) {
 		return findAllByIds(resourceIds)

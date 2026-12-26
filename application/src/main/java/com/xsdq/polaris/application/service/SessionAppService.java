@@ -1,5 +1,7 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
+import com.xsdq.polaris.application.audit.SessionPresence;
 import com.xsdq.polaris.application.security.SessionCleanup;
 import com.xsdq.polaris.application.security.UserSessionRevoker;
 import com.xsdq.polaris.application.transaction.WriteTransaction;
@@ -14,8 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class SessionAppService implements UserSessionRevoker {
   private final UserRepository users;
   private final SessionCleanup cleanup;
+  private final SessionPresence presence;
 
-  public SessionAppService(UserRepository users, SessionCleanup cleanup) {
+  public SessionAppService(UserRepository users, SessionCleanup cleanup, SessionPresence presence) {
+    this.presence = presence;
     this.users = users;
     this.cleanup = cleanup;
   }
@@ -26,22 +30,40 @@ public class SessionAppService implements UserSessionRevoker {
     User user = users.findById(UserId.of(userId))
         .filter(u -> u.isNormal() && u.getSessionVersion() == expected)
         .orElseThrow(SessionAppService::stale);
+    String state = presenceOf(user);
     if (!advance(user)) throw stale();
     activate.run();
+    if ("ACTIVE".equals(state)) record(user, "SESSION_REPLACED", state);
+    record(user, "LOGIN_SUCCESS", state);
   }
 
   @WriteTransaction
   public void logout(long userId, long expected) {
     users.findById(UserId.of(userId)).filter(u -> u.isNormal() && u.getSessionVersion() == expected)
-        .ifPresent(this::advance);
+        .filter(this::advance).ifPresent(user -> record(user, "LOGOUT", null));
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void revoke(User user) {
+    String state = presenceOf(user);
     if (!advance(user)) {
       throw new BizException(BizCode.BAD_REQUEST, "目标用户的会话状态已变化，请刷新后重试");
     }
+    record(user, "ACTIVE".equals(state) ? "FORCED_LOGOUT" : null, state);
+  }
+
+  private String presenceOf(User user) {
+    if (user.getSessionVersion() == 0) return "ABSENT";
+    try {
+      return presence.active(user.getUserId().value(), user.getSessionVersion()) ? "ACTIVE" : "ABSENT";
+    } catch (RuntimeException unavailable) {
+      return "UNKNOWN";
+    }
+  }
+
+  private void record(User user, String type, String state) {
+    AuditFacts.session(type, user.getUserId().value(), user.getAccount().value(), state);
   }
 
   private boolean advance(User user) {

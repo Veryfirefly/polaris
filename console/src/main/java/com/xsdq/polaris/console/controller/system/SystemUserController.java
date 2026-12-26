@@ -1,5 +1,7 @@
 package com.xsdq.polaris.console.controller.system;
 
+import com.xsdq.polaris.console.audit.AuditOperation;
+
 import com.xsdq.polaris.application.command.ChangeUserStatusCommand;
 import com.xsdq.polaris.application.command.CreateUserCommand;
 import com.xsdq.polaris.application.command.UpdateUserCommand;
@@ -55,17 +57,20 @@ public class SystemUserController {
 		return Response.ok(userAppService.retrieveUser(userId));
 	}
 
+	@AuditOperation(mask = {"contact", "email", "address"})
 	@PostMapping
 	public Response<UserRecordDTO> createUser(@RequestBody CreateUserCommand command) {
 		return Response.ok(userAppService.createUser(command));
 	}
 
+	@AuditOperation(mask = {"contact", "email", "address"})
 	@PutMapping("/{userId}")
 	public Response<UserRecordDTO> updateUser(
 			@PathVariable long userId, @RequestBody UpdateUserCommand command) {
 		return Response.ok(userAppService.updateUser(userId, command));
 	}
 
+	@AuditOperation
 	@PutMapping("/{userId}/status")
 	public Response<Void> changeUserStatus(
 			@PathVariable long userId,
@@ -82,6 +87,7 @@ public class SystemUserController {
 		return Response.ok();
 	}
 
+	@AuditOperation
 	@DeleteMapping("/{userId}")
 	public Response<Void> deleteUser(@PathVariable long userId, Authentication authentication) {
 		// 防呆: 不允许删除当前登录用户.

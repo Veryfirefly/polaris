@@ -49,6 +49,7 @@ import {
 import Viser from 'viser-vue'
 
 // ext library
+import VueClipboard from 'vue-clipboard2'
 import VueCropper from 'vue-cropper'
 import Dialog from '@/components/Dialog'
 import MultiTab from '@/components/MultiTab'
@@ -107,6 +108,7 @@ Vue.prototype.$error = Modal.error
 Vue.prototype.$warning = Modal.warning
 
 Vue.use(Viser)
+Vue.use(VueClipboard)
 Vue.use(Dialog) // this.$dialog func
 Vue.use(MultiTab)
 Vue.use(PageLoading)

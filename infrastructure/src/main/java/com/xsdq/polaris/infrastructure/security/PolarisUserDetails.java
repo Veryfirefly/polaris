@@ -8,6 +8,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.xsdq.polaris.application.security.LoginRestriction;
 import com.xsdq.polaris.domain.model.user.UserStatus;
 import com.xsdq.polaris.infrastructure.cache.CacheAbility;
 import lombok.Data;
@@ -23,6 +24,7 @@ public class PolarisUserDetails implements UserDetails, CacheAbility {
   private String password;
   private String nickname;
   private Short status;
+  @JsonIgnore private LoginRestriction loginRestriction;
   private String email;
   private String contact;
   private String address;

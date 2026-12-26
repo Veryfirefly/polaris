@@ -28,38 +28,38 @@
 
     <select id="selectByAccount" resultMap="UserPOMapping">
         select <include refid="UserPOFullColumns" />
-        from users u
+        from sys_user u
         where u.deleted_at IS NULL and u.account=#{account}
     </select>
 
     <select id="selectByEmail" resultMap="UserPOMapping">
         select <include refid="UserPOFullColumns" />
-        from users u
+        from sys_user u
         where u.deleted_at IS NULL and u.email=#{email}
     </select>
 
     <select id="selectByTenantId" resultMap="UserPOMapping">
         select <include refid="UserPOFullColumns" />
-        from users u
+        from sys_user u
         where u.deleted_at IS NULL and u.tenant_id=#{tenantId}
     </select>
 
     <select id="hasOtherActiveMember" resultType="boolean">
         SELECT EXISTS (
-            SELECT 1 FROM users u JOIN user_role_relations r ON r.user_id = u.id
+            SELECT 1 FROM sys_user u JOIN sys_user_role_relation r ON r.user_id = u.id
             WHERE r.role_id = #{roleId} AND u.id &lt;&gt; #{excluded} AND u.status = 1
               AND r.deleted_at IS NULL AND u.deleted_at IS NULL
         )
     </select>
 
     <update id="advanceSessionVersion">
-        UPDATE users SET session_version = session_version + 1, update_time = update_time
+        UPDATE sys_user SET session_version = session_version + 1, update_time = update_time
         WHERE id = #{id} AND session_version = #{previous} AND deleted_at IS NULL
         <if test="requireActive">AND status = 1</if>
     </update>
 
     <update id="archiveById">
-        UPDATE users SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+        UPDATE sys_user SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
         WHERE id = #{id} AND deleted_at IS NULL
     </update>
 

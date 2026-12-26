@@ -1,5 +1,8 @@
 package com.xsdq.polaris.application.service;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
+import static com.xsdq.polaris.application.service.AuditFields.snapshot;
+
 import com.xsdq.polaris.application.command.SavePermissionCommand;
 import com.xsdq.polaris.application.dto.*;
 import com.xsdq.polaris.domain.model.resource.*;
@@ -60,9 +63,12 @@ public class PermissionManagementService {
     Set<PermissionId> required = graph.missing(Set.of(permission.getId()));
     ManagementScope.require(scope.permissions().containsAll(required), "不能补齐自身权限范围外的依赖");
     PermissionId id = permissions.save(permission);
+    var adminBefore = snapshot(admin);
     admin.grantPermission(id);
     required.stream().filter(dep -> !admin.hasPermission(dep)).forEach(admin::grantPermission);
     roles.save(admin);
+    recordGrants(id.value(), admin, adminBefore);
+    AuditFacts.change(id.value(), Map.of(), snapshot(permission));
     return id.value();
   }
 
@@ -79,18 +85,28 @@ public class PermissionManagementService {
     ManagementScope scope = access.write("system:permission:manage");
     scope.requireAdmin();
     Permission permission = find(id);
+    var before = snapshot(permission);
     PermissionGraph graph = prepare(permission, input);
     var allRoles = roles.findAll();
     var changes = impacts(graph, permission, allRoles, scope);
     var confirmed = input.confirmedImpacts() == null ? Set.of() : input.confirmedImpacts();
     if (!changes.equals(confirmed)) throw new IllegalArgumentException("授权影响已变化，请重新预览并确认");
     permissions.save(permission);
+    AuditFacts.change(id, before, snapshot(permission));
     var byId = allRoles.stream().collect(Collectors.toMap(role -> role.getRoleId().value(), role -> role));
     for (GrantImpactDTO change : changes) {
       Role role = byId.get(change.roleId());
+      var roleBefore = snapshot(role);
       change.permissionIds().stream().map(PermissionId::of).forEach(role::grantPermission);
       roles.save(role);
+      recordGrants(id, role, roleBefore);
     }
+  }
+
+  private void recordGrants(long target, Role role, Map<String, Object> before) {
+    String field = "角色 " + role.getRoleId().value() + " 的权限 ID";
+    AuditFacts.change(target, Map.of(field, before.get("permissionIds")),
+        Map.of(field, snapshot(role).get("permissionIds")));
   }
 
   private PermissionGraph prepare(Permission permission, SavePermissionCommand input) {
@@ -140,6 +156,7 @@ public class PermissionManagementService {
     }
     if (!links.isEmpty()) throw new IllegalArgumentException("请先解除关联: " + String.join("、", links));
     permissions.remove(permission);
+    AuditFacts.change(id, snapshot(permission), Map.of());
   }
 
   private Permission find(long id) {

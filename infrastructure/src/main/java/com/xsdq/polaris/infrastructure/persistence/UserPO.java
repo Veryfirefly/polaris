@@ -10,7 +10,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 @Data
-@TableName("users")
+@TableName("sys_user")
 public class UserPO {
 
   @TableLogic(value = "null", delval = "CURRENT_TIMESTAMP(6)")

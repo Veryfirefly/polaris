@@ -1,5 +1,6 @@
 package com.xsdq.polaris.console.controller;
 
+import com.xsdq.polaris.console.audit.AuditIgnore;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -52,6 +53,7 @@ public class AuthController {
 	 * @param request 登录请求体.
 	 * @return access token及其有效期.
 	 */
+	@AuditIgnore("登录结果单独记录在登录历史中")
 	@PostMapping("/login")
 	public Response<LoginResponse> login(@RequestBody LoginRequest request) {
 		Authentication authentication = authenticationManager.authenticate(

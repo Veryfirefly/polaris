@@ -21,12 +21,12 @@
 
     <select id="selectByCode" resultMap="PermissionPOMapping">
         select <include refid="PermissionPOFullColumns" />
-        from permissions
+        from sys_permission
         where deleted_at IS NULL and code=#{code}
     </select>
 
     <update id="archiveById">
-        UPDATE permissions SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+        UPDATE sys_permission SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
         WHERE id = #{id} AND deleted_at IS NULL
     </update>
 

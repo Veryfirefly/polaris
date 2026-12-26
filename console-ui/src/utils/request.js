@@ -14,7 +14,7 @@ const request = axios.create({
 
 const LOGIN_PATH = '/user/login'
 
-const isLoginRequest = (config) => !!(config && config.url && config.url.indexOf('/auth/login') !== -1)
+const isLoginRequest = config => config && /\/auth\/login(?:[?#]|$)/.test(config.url)
 
 // 清理本地登录态并跳转登录页
 const redirectToLogin = () => {
@@ -30,8 +30,9 @@ const redirectToLogin = () => {
 // HTTP 错误: 状态码表达传输语义, 信封 message 提供可读信息
 const errorHandler = (error) => {
   const response = error.response
+  const login = isLoginRequest(error.config)
   if (!response) {
-    notification.error({ message: '网络异常', description: '无法连接到服务器, 请稍后重试' })
+    if (!login) notification.error({ message: '网络异常', description: '无法连接到服务器, 请稍后重试' })
     return Promise.reject(new Error('网络异常, 请稍后重试'))
   }
 
@@ -39,12 +40,14 @@ const errorHandler = (error) => {
   const message = body.message || '请求失败'
   const status = response.status
 
-  // 未认证: 登录请求本身除外(由登录页展示错误), 其余情况清理登录态并跳转登录
+  // 登录表单统一展示失败原因，避免重复弹窗或触发未登录跳转。
+  if (login) {
+    return Promise.reject(new Error(message))
+  }
+
   if (status === 401) {
-    if (!isLoginRequest(error.config)) {
-      notification.error({ message: '未认证', description: message })
-      redirectToLogin()
-    }
+    notification.error({ message: '未认证', description: message })
+    redirectToLogin()
     return Promise.reject(new Error(message))
   }
 

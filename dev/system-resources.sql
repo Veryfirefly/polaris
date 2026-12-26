@@ -1,5 +1,5 @@
 -- 初始化和升级复用的内置定义。仅在已确认系统管理员角色后调用。
-INSERT INTO permissions (name, code, status, builtin) VALUES
+INSERT INTO sys_permission (name, code, status, builtin) VALUES
     ('查询用户', 'system:user:query', 1, 1),
     ('新增用户', 'system:user:create', 1, 1),
     ('修改用户', 'system:user:update', 1, 1),
@@ -18,12 +18,12 @@ INSERT INTO permissions (name, code, status, builtin) VALUES
     ('维护权限定义', 'system:permission:manage', 1, 1)
 ON DUPLICATE KEY UPDATE builtin = 1;
 
-INSERT INTO menus (parent_id, name, path, redirect, type, sort, icon_path, title, builtin)
+INSERT INTO sys_menu (parent_id, name, path, redirect, type, sort, icon_path, title, builtin)
 VALUES (0, 'System', '/system', '/system/user', 0, 2, 'setting', '系统管理', 1)
 ON DUPLICATE KEY UPDATE builtin = 1;
-SET @system_id = (SELECT id FROM menus WHERE name = 'System' AND deleted_at IS NULL);
+SET @system_id = (SELECT id FROM sys_menu WHERE name = 'System' AND deleted_at IS NULL);
 
-INSERT INTO menus (parent_id, name, path, component, type, sort, icon_path, title, builtin) VALUES
+INSERT INTO sys_menu (parent_id, name, path, component, type, sort, icon_path, title, builtin) VALUES
     (@system_id, 'SystemUser', '/system/user', 'system/user/index', 1, 1, 'user', '用户管理', 1),
     (@system_id, 'SystemRole', '/system/role', 'system/role/index', 1, 2, 'team', '角色管理', 1),
     (@system_id, 'SystemMenu', '/system/menu', 'system/menu/index', 1, 4, 'cluster', '菜单管理', 1),
@@ -59,11 +59,11 @@ INSERT INTO polaris_endpoints VALUES
     ('SystemMenu', 'ApiSystemPermissionsUpdate', '修改权限', 'PUT', '/api/system/permissions/{id}', 'system:permission:manage', 22),
     ('SystemMenu', 'ApiSystemPermissionsDelete', '删除权限', 'DELETE', '/api/system/permissions/{id}', 'system:permission:manage', 23);
 
-INSERT INTO menus (parent_id, name, title, type, method, url, permission_id, sort, builtin)
+INSERT INTO sys_menu (parent_id, name, title, type, method, url, permission_id, sort, builtin)
 SELECT m.id, e.name, e.title, 2, e.method, e.url, p.id, e.sort, 1
 FROM polaris_endpoints e
-JOIN menus m ON m.name = e.parent AND m.deleted_at IS NULL
-JOIN permissions p ON p.code = e.code AND p.deleted_at IS NULL
+JOIN sys_menu m ON m.name = e.parent AND m.deleted_at IS NULL
+JOIN sys_permission p ON p.code = e.code AND p.deleted_at IS NULL
 ON DUPLICATE KEY UPDATE parent_id = VALUES(parent_id), url = VALUES(url), method = VALUES(method),
     permission_id = VALUES(permission_id), builtin = 1, sort = VALUES(sort);
 DROP TEMPORARY TABLE polaris_endpoints;
@@ -86,15 +86,15 @@ INSERT INTO polaris_required VALUES
     ('system:menu:delete', 'system:menu:query'),
     ('system:permission:assign', 'system:role:query'),
     ('system:permission:manage', 'system:menu:query');
-INSERT INTO permission_dependencies (permission_id, required_id, create_by)
+INSERT INTO sys_permission_dependency (permission_id, required_id, create_by)
 SELECT p.id, d.id, @operator_id
 FROM polaris_required r
-JOIN permissions p ON p.code = r.code AND p.deleted_at IS NULL
-JOIN permissions d ON d.code = r.dependency AND d.deleted_at IS NULL
-ON DUPLICATE KEY UPDATE create_by = permission_dependencies.create_by;
+JOIN sys_permission p ON p.code = r.code AND p.deleted_at IS NULL
+JOIN sys_permission d ON d.code = r.dependency AND d.deleted_at IS NULL
+ON DUPLICATE KEY UPDATE create_by = sys_permission_dependency.create_by;
 DROP TEMPORARY TABLE polaris_required;
 
-INSERT INTO role_permission_relations (role_id, permission_id, create_by)
-SELECT @admin_role_id, p.id, @operator_id FROM permissions p
+INSERT INTO sys_role_permission_relation (role_id, permission_id, create_by)
+SELECT @admin_role_id, p.id, @operator_id FROM sys_permission p
 WHERE p.deleted_at IS NULL AND p.builtin = 1
-ON DUPLICATE KEY UPDATE create_by = role_permission_relations.create_by;
+ON DUPLICATE KEY UPDATE create_by = sys_role_permission_relation.create_by;

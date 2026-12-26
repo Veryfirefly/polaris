@@ -25,18 +25,18 @@
 
     <select id="selectByTenantId" resultMap="RolePOMapping">
         select <include refid="RolePOFullColumns" />
-        from roles r
+        from sys_role r
         where deleted_at IS NULL and r.tenant_id=#{tenantId}
     </select>
 
     <select id="selectSystemAdminIdsForUpdate" timeout="${adminLockSeconds}" resultType="java.lang.Long" useCache="false" flushCache="true">
-        SELECT id FROM roles
+        SELECT id FROM sys_role
         WHERE admin_key = 1
         FOR UPDATE
     </select>
 
     <update id="archiveById">
-        UPDATE roles SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
+        UPDATE sys_role SET deleted_at = CURRENT_TIMESTAMP(6), deleted_by = #{actorId}
         WHERE id = #{id} AND deleted_at IS NULL
     </update>
 

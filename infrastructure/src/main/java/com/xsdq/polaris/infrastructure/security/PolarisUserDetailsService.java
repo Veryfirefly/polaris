@@ -1,5 +1,6 @@
 package com.xsdq.polaris.infrastructure.security;
 
+import com.xsdq.polaris.application.audit.AuditFacts;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -10,7 +11,6 @@ import com.xsdq.polaris.application.service.AuthAppService;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -31,12 +31,8 @@ public class PolarisUserDetailsService implements UserDetailsService {
     try {
       userDTO = authAppService.loadUserForAuth(username);
     } catch (BizException e) {
+      if (e.getBizCode() == BizCode.USER_NOT_FOUND) AuditFacts.failure("ACCOUNT_NOT_FOUND");
       throw translateAuthFailure(e);
-    }
-
-    if (userDTO.permissions().isEmpty()) {
-      // 需求约定: 未分配角色或权限的用户禁止进入系统.
-      throw new DisabledException("用户未分配角色或权限, 禁止登录");
     }
 
     return assembleUserDetails(userDTO);
@@ -56,6 +52,7 @@ public class PolarisUserDetailsService implements UserDetailsService {
     userDetails.setAddress(userDTO.address());
     userDetails.setAvatar(userDTO.avatar());
     userDetails.setStatus(userDTO.status());
+    userDetails.setLoginRestriction(userDTO.loginRestriction());
     userDetails.setCreateTime(userDTO.createTime());
     userDetails.setUpdateTime(userDTO.updateTime());
 
@@ -79,13 +76,9 @@ public class PolarisUserDetailsService implements UserDetailsService {
 
   private static RuntimeException translateAuthFailure(BizException e) {
     BizCode bizCode = e.getBizCode();
-    if (bizCode == BizCode.USER_NOT_FOUND) {
+    if (bizCode == BizCode.USER_NOT_FOUND || bizCode == BizCode.BAD_CREDENTIALS) {
       // 对外统一提示, 避免账号枚举.
       return new UsernameNotFoundException("用户名或密码错误", e);
-    }
-
-    if (bizCode == BizCode.USER_FROZEN) {
-      return new DisabledException("用户已冻结");
     }
 
     return new InternalAuthenticationServiceException("认证服务异常", e);

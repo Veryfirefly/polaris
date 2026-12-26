@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("tenants")
+@TableName("sys_tenant")
 public class TenantPO {
 
   @TableId(type = IdType.ASSIGN_ID)

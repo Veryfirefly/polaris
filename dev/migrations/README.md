@@ -1,4 +1,4 @@
-# 菜单、授权与会话升级
+# 菜单、授权、会话与审计升级
 
 适用于 MySQL 8。升级前备份并验证恢复，暂停旧版应用的全部写入。先在隔离的数据库副本验证。脚本指向 `polaris`，从仓库根目录使用支持 SOURCE 的 mysql 客户端，按批处理模式遇错即停，禁止使用 --force。
 
@@ -32,13 +32,15 @@
 
 ### 排查和重试
 
+以下运维 SQL 使用 004 升级后的表名。停留在 003 时表名仍为 `cleanup_tasks`。
+
 任务和业务数据一起提交。提交后立即异步尝试，另按 `polaris.cleanup.poll-ms`（默认 5000 毫秒）每次扫描最多 50 条。认领有效期 60 秒，进程中断后可重新认领。清理失败从 5 秒开始指数退避，上限 1 小时。达到 `polaris.cleanup.max-failures`（默认 8 次）后转为 `FAILED`，保留错误类型和任务 ID。
 
 检查日志中的 `cleanup_failure`、`cleanup_storage_failure`、`cleanup_deferred` 和 `cleanup_backlog`。超过计划执行时间或认领到期时间 5 分钟仍未处理会触发积压告警。按任务 ID 查到的 `SESSION` 版本是待清理的旧版本。已完成的记录保留为 `DONE`，按实际数据量另行规划归档。
 
 ```sql
 SELECT id, kind, target_id, session_version, state, failures, next_attempt_at, last_error
-FROM cleanup_tasks
+FROM infra_cleanup_task
 WHERE state IN ('FAILED', 'PENDING', 'RUNNING')
 ORDER BY next_attempt_at LIMIT 50;
 ```
@@ -47,16 +49,48 @@ ORDER BY next_attempt_at LIMIT 50;
 
 ```sql
 SET @task_id = '<任务 UUID>';
-UPDATE cleanup_tasks
+UPDATE infra_cleanup_task
 SET state = 'PENDING', failures = 0, claim_id = NULL, next_attempt_at = CURRENT_TIMESTAMP(6)
 WHERE id = @task_id AND state = 'FAILED';
+```
+
+## 004 表名与审计
+
+从 003 升级时暂停写入，备份全部表并确认可恢复。核对管理员 ID、系统管理目录、原登录历史及操作日志表存在，目标表名未占用。001 使用冻结的 `001-system-resources.sql`，不单独执行资源脚本。全新安装跳过 000 至 004。
+
+在同一个 mysql 客户端会话中，将占位值换成已核对的有效系统管理员用户 ID，执行一次升级。脚本包含隐式提交的 DDL，失败后须从备份恢复并配套回退应用，不要在半升级状态重跑。
+
+```sql
+SET @operator_id = <管理员用户ID>;
+SOURCE dev/migrations/004-audit.sql
+```
+
+- 系统基础表重命名为 `sys_tenant`、`sys_user`、`sys_role`、`sys_menu`、`sys_permission`、`sys_tenant_menu_config`。关系表使用 `sys_user_role_relation`、`sys_role_menu_relation`、`sys_role_permission_relation` 和 `sys_permission_dependency`。原清理任务表改为 `infra_cleanup_task`。
+- `user_login_history` 和 `operation_log` 复制到 `audit_user_login_history` 与 `audit_user_operation`，保留原 ID、时间、设备与事件信息，分别生成独立的历史追踪标识。历史续期保留为 `LEGACY_RENEWAL`。当前未启用租户功能，审计表不含旧租户列。原始租户信息仅在备份中留存。历史请求、响应可能未脱敏，仅离线留存，接口不返回原文。复制和授权提交后删除两张旧表。
+- 对照备份核对各表记录数、历史主键和关联、旧清理任务状态。两个菜单共新增列表与详情 4 个权限，详情依赖对应列表，仅授予系统管理员。普通角色按需分配，获授权者可查相应范围的全系统记录。详情查询本身会记入操作日志。
+- `AUDIT_TRUSTED_PROXIES` 可配置逗号分隔的可信代理 CIDR。默认只用直连 IP，切勿在容器或代理层提前无条件信任转发头。`AUDIT_IPV4_XDB` 与 `AUDIT_IPV6_XDB` 指向独立维护的 ip2region 文件，更新文件后重启应用。未配置、地址不可识别或内网地址只保留 IP。按官方格式读取国家、省、市、运营商和国家代码。标准库不含区县，默认留空，扩展库可将区县追加为第六列。
+- 通过响应头 `X-Request-Id`、应用日志 `requestId` 和两张日志表的 `request_id` 追踪同一次请求。`event_id` 与 `infra_audit_task.id` 相同。业务完成到异步入库之间存在丢失窗口。进程异常退出、队列满或任务入库失败不会回滚业务，需监控 `audit_capture_failed`、`audit_enqueue_failed` 等结构化错误，未入库事件无法通过任务表重放。
+- 审计任务单独扫描，每 5 秒最多 50 条，认领有效期 60 秒。失败从 5 秒指数退避，最长 1 小时。`polaris.audit.max-attempts` 默认 8 次。监控 `audit_task_failure`、`audit_storage_unavailable`、`audit_scan_failed`、`audit_backlog` 和 `audit_region_unavailable`。失败任务留存脱敏载荷。成功清空载荷，7 天后清理完成任务。正式日志只追加、永久保存，不自动归档。
+
+### 审计任务补偿
+
+先查任务状态，修复故障并核对目标环境。取得授权后只重置指定失败任务，核对影响行数为 1 并观察最终状态。禁止直接修改正式审计日志。
+
+```sql
+SELECT id, state, failures, next_attempt_at, last_error, created_at, updated_at
+FROM infra_audit_task WHERE state <> 'DONE' ORDER BY next_attempt_at LIMIT 50;
+
+SET @task_id = '<任务 UUID>';
+UPDATE infra_audit_task
+SET state = 'PENDING', failures = 0, claim_id = NULL, next_attempt_at = CURRENT_TIMESTAMP(6)
+WHERE id = @task_id AND state = 'FAILED' AND payload IS NOT NULL;
 ```
 
 ### 隔离集成测试
 
 `TransactionProductionIT` 会写入合成数据、制造死锁、停止测试应用的 Redis 连接并模拟任务失败。只能连接本机单独创建的空白 MySQL 8 和 Redis 实例。使用非默认映射端口、临时 MySQL root 口令和无密码的隔离 Redis，端口只绑定回环地址。不要指向共享环境。
 
-从仓库根目录通过 mysql 客户端在临时实例依次加载 `dev/schema.sql` 和 `console/src/test/resources/verification/fixtures.sql`。在当前进程设置环境变量 `POLARIS_TEST_MYSQL_PORT`、`POLARIS_TEST_REDIS_PORT`、`POLARIS_TEST_PASSWORD`，然后执行下列命令。测试后仅清理本次创建的实例及其数据卷。
+从仓库根目录通过 mysql 客户端在临时实例依次加载 `dev/schema.sql` 和 `console/src/test/resources/verification/fixtures.sql`。在当前进程设置环境变量 `POLARIS_TEST_MYSQL_PORT`、`POLARIS_TEST_REDIS_PORT`、`POLARIS_TEST_PASSWORD`，可选设置 `POLARIS_TEST_XDB` 指向测试用 IPv4 离线库，然后执行下列命令。测试后仅清理本次创建的实例及其数据卷。
 
 ```powershell
 .\mvnw.cmd -pl console -am test "-Dtest=TransactionProductionIT" "-Dsurefire.failIfNoSpecifiedTests=false"
@@ -64,4 +98,4 @@ WHERE id = @task_id AND state = 'FAILED';
 
 ## 全新安装
 
-先加载 `dev/schema.sql`，使用项目兼容的密码编码和受控流程准备管理员账号，再设置 `@operator_id` 并加载 `dev/data.sql`。脚本不包含默认账号密码。首次安装预检失败时，在重新执行前清理本次创建的检查过程 `polaris_check_first_admin`。确认管理员已启用并绑定角色再开放服务。不要单独运行共享的 `dev/system-resources.sql`。
+先加载 `dev/schema.sql`，使用项目兼容的密码编码和受控流程准备管理员账号，再设置 `@operator_id` 并加载 `dev/data.sql`。脚本不包含默认账号密码。首次安装预检失败时，在重新执行前清理本次创建的检查过程 `polaris_check_first_admin`。确认管理员已启用并绑定角色再开放服务。不要单独运行共享的 `dev/system-resources.sql` 和 `dev/audit-resources.sql`。

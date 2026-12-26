@@ -1,5 +1,7 @@
 package com.xsdq.polaris.console.controller.system;
 
+import com.xsdq.polaris.console.audit.AuditOperation;
+
 import java.util.List;
 
 import com.xsdq.polaris.application.command.AssignRolePermissionsCommand;
@@ -56,17 +58,20 @@ public class SystemRoleController {
 		return Response.ok(roleAppService.retrieveRole(roleId));
 	}
 
+	@AuditOperation
 	@PostMapping
 	public Response<RoleRecordDTO> createRole(@RequestBody CreateRoleCommand command) {
 		return Response.ok(roleAppService.createRole(command));
 	}
 
+	@AuditOperation
 	@PutMapping("/{roleId}")
 	public Response<RoleRecordDTO> updateRole(
 			@PathVariable long roleId, @RequestBody UpdateRoleCommand command) {
 		return Response.ok(roleAppService.updateRole(roleId, command));
 	}
 
+	@AuditOperation
 	@PutMapping("/{roleId}/status")
 	public Response<Void> changeRoleStatus(
 			@PathVariable long roleId, @RequestBody ChangeRoleStatusCommand command) {
@@ -74,12 +79,14 @@ public class SystemRoleController {
 		return Response.ok();
 	}
 
+	@AuditOperation
 	@DeleteMapping("/{roleId}")
 	public Response<Void> deleteRole(@PathVariable long roleId) {
 		roleAppService.deleteRole(roleId);
 		return Response.ok();
 	}
 
+	@AuditOperation
 	@PutMapping("/{roleId}/permissions")
 	public Response<Void> assignPermissions(
 			@PathVariable long roleId, @RequestBody AssignRolePermissionsCommand command) {
