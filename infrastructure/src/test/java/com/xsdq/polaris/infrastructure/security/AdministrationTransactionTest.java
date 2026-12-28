@@ -1,16 +1,23 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.xsdq.polaris.application.command.ChangeUserStatusCommand;
-import com.xsdq.polaris.application.command.SavePermissionCommand;
-import com.xsdq.polaris.application.command.UpdateUserCommand;
-import com.xsdq.polaris.application.dto.GrantImpactDTO;
+import com.xsdq.polaris.application.identity.command.user.ChangeUserStatusCommand;
+import com.xsdq.polaris.application.identity.command.permission.SavePermissionCommand;
+import com.xsdq.polaris.application.identity.command.user.UpdateUserCommand;
+import com.xsdq.polaris.application.identity.dto.permission.GrantImpactDTO;
 import com.xsdq.polaris.application.security.OperatorContext;
-import com.xsdq.polaris.application.service.ManagementAccess;
-import com.xsdq.polaris.application.service.PermissionManagementService;
-import com.xsdq.polaris.application.service.UserAppService;
-import com.xsdq.polaris.domain.model.role.*;
-import com.xsdq.polaris.domain.model.user.*;
-import com.xsdq.polaris.domain.repository.*;
+import com.xsdq.polaris.application.identity.service.ManagementAccess;
+import com.xsdq.polaris.application.identity.service.PermissionManagementAppService;
+import com.xsdq.polaris.application.identity.service.UserAppService;
+import com.xsdq.polaris.domain.identity.model.permission.Permission;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionEntity;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionStatus;
+import com.xsdq.polaris.domain.identity.model.role.Role;
+import com.xsdq.polaris.domain.identity.model.role.RoleEntity;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.model.role.RoleStatus;
+import com.xsdq.polaris.domain.identity.model.user.*;
+import com.xsdq.polaris.domain.identity.repository.*;
 import org.junit.Test;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.transaction.TransactionDefinition;
@@ -96,7 +103,7 @@ public class AdministrationTransactionTest {
     @Override public void lockAdministration() { locked = true; }
   }, users, roles, permissions);
 
-  private PermissionManagementService service() {
+  private PermissionManagementAppService service() {
     var manager = new AbstractPlatformTransactionManager() {
       private Set<PermissionId> previousLinks;
       private Set<PermissionId> previousGrants;
@@ -117,9 +124,9 @@ public class AdministrationTransactionTest {
     AnnotationTransactionAttributeSource attributes = new AnnotationTransactionAttributeSource();
     attributes.setEmbeddedValueResolver(new StandardEnvironment()::resolveRequiredPlaceholders);
     interceptor.setTransactionAttributeSource(attributes);
-    ProxyFactory factory = new ProxyFactory(new PermissionManagementService(permissions, null, roles, access));
+    ProxyFactory factory = new ProxyFactory(new PermissionManagementAppService(permissions, null, roles, access));
     factory.addAdvice(interceptor);
-    return (PermissionManagementService) factory.getProxy();
+    return (PermissionManagementAppService) factory.getProxy();
   }
 
   private SavePermissionCommand edit(Set<GrantImpactDTO> confirmed) {

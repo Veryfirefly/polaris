@@ -8,6 +8,7 @@
 // eslint-disable-next-line
 import * as loginService from '@/api/login'
 import { internalRoutes, isExternalLink } from './navigation'
+import { menuIcon } from '@/components/IconSelector/menuIcons'
 // eslint-disable-next-line
 import { BasicLayout, BlankLayout, PageView, RouteView } from '@/layouts'
 
@@ -61,6 +62,8 @@ const constantRouterComponents = {
   'NotificationSettings': () => import('@/views/account/settings/Notification'),
 
   // system management
+  'business/catalog/Categories': () => import('@/views/business/catalog/Categories.vue'),
+  'business/catalog/Brands': () => import('@/views/business/catalog/Brands.vue'),
   'system/audit/login': () => import('@/views/system/audit/LoginHistory'),
   'system/audit/operation': () => import('@/views/system/audit/OperationHistory'),
   'system/menu/index': () => import('@/views/system/menu/index'),
@@ -153,7 +156,7 @@ export const generator = (routerMap) => {
       hiddenChildrenInMenu: !!item.hiddenChildrenInMenu,
       meta: {
         title: item.title,
-        icon: item.icon || undefined,
+        icon: menuIcon(item),
         keepAlive: !!item.cacheable,
         hiddenHeaderContent: !!item.hiddenHeader,
         target: isExternalLink(item.path) ? '_blank' : undefined

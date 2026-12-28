@@ -2,7 +2,7 @@ package com.xsdq.polaris.console.audit;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
-import com.xsdq.polaris.application.audit.AuditFacts.Change;
+import com.xsdq.polaris.application.audit.capture.AuditFacts.Change;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import java.util.regex.Pattern;

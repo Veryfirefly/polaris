@@ -2,9 +2,9 @@ package com.xsdq.polaris.console.controller.system;
 
 import com.xsdq.polaris.console.audit.AuditOperation;
 
-import com.xsdq.polaris.application.command.SaveMenuCommand;
-import com.xsdq.polaris.application.dto.MenuRecordDTO;
-import com.xsdq.polaris.application.service.MenuManagementService;
+import com.xsdq.polaris.application.identity.command.menu.SaveMenuCommand;
+import com.xsdq.polaris.application.identity.dto.menu.MenuRecordDTO;
+import com.xsdq.polaris.application.identity.service.MenuManagementAppService;
 import com.xsdq.polaris.common.response.Response;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,9 +13,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/system/menus")
 public class SystemMenuController {
-  private final MenuManagementService menus;
+  private final MenuManagementAppService menus;
 
-  public SystemMenuController(MenuManagementService menus) {
+  public SystemMenuController(MenuManagementAppService menus) {
     this.menus = menus;
   }
 

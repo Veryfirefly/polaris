@@ -51,6 +51,16 @@
     <select id="auditQueryPermission" resultType="long">
         SELECT id FROM sys_permission WHERE code = 'audit:operation:query' AND deleted_at IS NULL
     </select>
+    <select id="loginQueryPermission" resultType="long">
+        SELECT id FROM sys_permission WHERE code = 'audit:login:query' AND deleted_at IS NULL
+    </select>
+    <insert id="legacyOperation">
+        INSERT INTO audit_user_operation
+            (event_id, request_id, account, nickname, operation_name, result, url, req_method,
+             parameter, response, legacy_payload, ip_addr, create_time)
+        VALUES (UUID(), #{id}, 'old-account', '旧昵称', '历史操作', 'SUCCESS', '/old?secret=hidden',
+                'GET', 'old-input', 'old-output', 1, '127.0.0.1', '2025-07-12 16:23:45')
+    </insert>
     <select id="doneWithPayload" resultType="int">
         SELECT COUNT(*) FROM infra_audit_task WHERE state = 'DONE' AND payload IS NOT NULL
     </select>

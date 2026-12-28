@@ -1,9 +1,9 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.PermissionStatus;
-import com.xsdq.polaris.domain.model.role.TenantPermission;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionStatus;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantPermission;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantId;
 import com.xsdq.polaris.infrastructure.persistence.TenantPermissionPO;
 
 /**

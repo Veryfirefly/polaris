@@ -1,17 +1,34 @@
 package com.xsdq.polaris.infrastructure.mapper;
 
+import static org.junit.Assert.*;
+
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.xsdq.polaris.application.audit.dto.LoginLogDetailDTO;
+import com.xsdq.polaris.application.audit.dto.LoginLogSummaryDTO;
+import com.xsdq.polaris.application.audit.dto.OperationLogDetailDTO;
+import com.xsdq.polaris.application.audit.dto.OperationLogSummaryDTO;
+import com.xsdq.polaris.application.inventory.dto.ArrivalAllocationDTO;
+import com.xsdq.polaris.application.inventory.dto.IncomingSupplyDTO;
+import com.xsdq.polaris.application.inventory.dto.StockCountSnapshotDTO;
+import com.xsdq.polaris.application.inventory.dto.StockFlowDTO;
+import com.xsdq.polaris.application.procurement.dto.PendingOrderLineDTO;
+import com.xsdq.polaris.application.procurement.dto.PurchaseBalanceDTO;
+import com.xsdq.polaris.application.procurement.dto.ReceivedLineDTO;
+import com.xsdq.polaris.application.product.dto.catalog.CatalogReferenceDTO;
+import com.xsdq.polaris.application.product.dto.product.ProductFamilyDTO;
+import com.xsdq.polaris.application.product.dto.product.SpecificationImpactDTO;
+import com.xsdq.polaris.domain.inventory.model.defect.Defect;
+import com.xsdq.polaris.domain.inventory.model.reservation.Reservation;
+import com.xsdq.polaris.domain.inventory.repository.StockRepository;
+import com.xsdq.polaris.domain.procurement.model.returns.PurchaseReturn;
+import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.session.Configuration;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.Assert.*;
 
 /** 加载实际 XML，验证继承的 Mapper 方法、批量参数展开和行锁配置，无需连接开发库。 */
 public class ManagementMapperTest {
@@ -25,6 +42,41 @@ public class ManagementMapperTest {
     factory.setDataSource(new DriverManagerDataSource());
     factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath:/mapper/*.xml"));
     configuration = factory.getObject().getConfiguration();
+  }
+
+  @Test public void businessQueriesResolveDomainResultTypes() {
+    assertEquals(Reservation.class, resultType(InventoryMapper.class, "hold"));
+    assertEquals(Defect.class, resultType(InventoryMapper.class, "defect"));
+    assertEquals(StockRepository.Material.class, resultType(StockMapper.class, "materials"));
+    assertEquals(PurchaseReturn.class, resultType(PurchaseMapper.class, "lockReturn"));
+    assertEquals(SpecificationImpactDTO.class, resultType(ProfileMapper.class, "usage"));
+  }
+
+  @Test public void catalogOnlyLocksVariantsWhenLoadingTheAggregate() {
+    assertTrue(sql(CatalogMapper.class, "lock", Map.of("id", 1L)).getSql().strip().endsWith("FOR UPDATE"));
+    assertTrue(sql(CatalogMapper.class, "items", Map.of("spuId", 1L)).getSql().strip().endsWith("FOR UPDATE"));
+    assertFalse(sql(CatalogMapper.class, "items", Map.of()).getSql().contains("FOR UPDATE"));
+  }
+
+  @Test public void queriesResolveApplicationResultTypes() {
+    assertEquals(LoginLogSummaryDTO.class, resultType(LoginLogMapper.class, "list"));
+    assertEquals(LoginLogDetailDTO.class, resultType(LoginLogMapper.class, "detail"));
+    assertEquals(OperationLogSummaryDTO.class, resultType(OperationLogMapper.class, "list"));
+    assertEquals(OperationLogDetailDTO.class, resultType(OperationLogMapper.class, "detail"));
+    assertEquals(CatalogReferenceDTO.class, resultType(CatalogMapper.class, "references"));
+    assertEquals(ProductFamilyDTO.class, resultType(CatalogMapper.class, "families"));
+    assertEquals(ProductFamilyDTO.class, resultType(CatalogMapper.class, "lock"));
+    assertEquals(IncomingSupplyDTO.class, resultType(InventoryMapper.class, "supply"));
+    assertEquals(ArrivalAllocationDTO.class, resultType(InventoryMapper.class, "links"));
+    assertEquals(StockCountSnapshotDTO.class, resultType(InventoryMapper.class, "snapshot"));
+    assertEquals(StockFlowDTO.class, resultType(InventoryMapper.class, "flow"));
+    assertEquals(ReceivedLineDTO.class, resultType(PurchaseMapper.class, "received"));
+    assertEquals(PurchaseBalanceDTO.class, resultType(PurchaseMapper.class, "lock"));
+    assertEquals(PendingOrderLineDTO.class, resultType(PurchaseMapper.class, "pending"));
+  }
+
+  private Class<?> resultType(Class<?> mapper, String method) {
+    return configuration.getMappedStatement(mapper.getName() + "." + method).getResultMaps().getFirst().getType();
   }
 
   @Test public void eachRelationUsesItsOwnTableAndBindsEveryTarget() {

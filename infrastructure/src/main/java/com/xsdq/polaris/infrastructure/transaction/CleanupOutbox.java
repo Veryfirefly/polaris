@@ -1,6 +1,6 @@
 package com.xsdq.polaris.infrastructure.transaction;
 
-import com.xsdq.polaris.application.security.SessionCleanup;
+import com.xsdq.polaris.application.identity.port.SessionCleanup;
 import com.xsdq.polaris.infrastructure.mapper.CleanupTaskMapper;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;

@@ -2,17 +2,17 @@ package com.xsdq.polaris.console.controller.system;
 
 import com.xsdq.polaris.console.audit.AuditOperation;
 
-import com.xsdq.polaris.application.command.ChangeUserStatusCommand;
-import com.xsdq.polaris.application.command.CreateUserCommand;
-import com.xsdq.polaris.application.command.UpdateUserCommand;
-import com.xsdq.polaris.application.dto.UserRecordDTO;
-import com.xsdq.polaris.application.query.RetrieveUserQuery;
-import com.xsdq.polaris.application.service.UserAppService;
+import com.xsdq.polaris.application.identity.command.user.ChangeUserStatusCommand;
+import com.xsdq.polaris.application.identity.command.user.CreateUserCommand;
+import com.xsdq.polaris.application.identity.command.user.UpdateUserCommand;
+import com.xsdq.polaris.application.identity.dto.user.UserRecordDTO;
+import com.xsdq.polaris.application.identity.query.RetrieveUserQuery;
+import com.xsdq.polaris.application.identity.service.UserAppService;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 import com.xsdq.polaris.common.response.PageResponse;
 import com.xsdq.polaris.common.response.Response;
-import com.xsdq.polaris.domain.model.user.UserStatus;
+import com.xsdq.polaris.domain.identity.model.user.UserStatus;
 import com.xsdq.polaris.infrastructure.security.PolarisUserDetails;
 
 import org.springframework.security.core.Authentication;

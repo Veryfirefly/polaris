@@ -1,6 +1,8 @@
 import { getCurrentUserNav } from '@/api/login'
 import navigation from '@/store/modules/async-router'
 import { internalRoutes } from '@/router/navigation'
+import { generator } from '@/router/generator-routers'
+import { iconComponent, productIconNames } from '@/components/IconSelector/menuIcons'
 
 jest.mock('@/api/login', () => ({ getCurrentUserNav: jest.fn() }))
 jest.mock('@/config/router.config', () => ({ constantRouterMap: [] }))
@@ -9,6 +11,24 @@ jest.mock('@/layouts', () => ({}))
 const link = { path: 'https://example.org', meta: { target: '_blank' } }
 const users = { path: '/system/user' }
 const folder = { path: '/system', children: [link, users], redirect: link.path }
+
+it('商品子菜单回退到各自的图标，保存图标后立即覆盖并支持恢复默认', () => {
+  const entries = [
+    { name: 'BusinessProductPage', icon: null },
+    { name: 'ProductCategory', icon: '' },
+    { name: 'ProductBrand' }
+  ]
+  const state = { menus: generator([{ name: 'BusinessProduct', icon: 'appstore', children: entries }]) }
+  const children = state.menus[0].children
+  expect(children.map(item => item.meta.icon)).toEqual(productIconNames.map(iconComponent))
+  expect(new Set(children.map(item => item.meta.icon)).size).toBe(3)
+  expect(generator([{ ...entries[1], icon: 'tags' }])[0].meta.icon).toBe('tags')
+  navigation.mutations.SET_MENU_ICON(state, { name: 'ProductCategory', icon: 'folder' })
+  expect(children[1].meta.icon).toBe('folder')
+  navigation.mutations.SET_MENU_ICON(state, { name: 'ProductCategory', icon: '' })
+  expect(children[1].meta.icon).toBe(iconComponent('polaris-category'))
+  expect(state.menus[0].meta.icon).toBe('appstore')
+})
 
 it('外链可排在侧栏首位，登录和目录重定向仍落在站内页面', () => {
   const menus = [link, folder]

@@ -3,10 +3,10 @@ package com.xsdq.polaris.console.controller.system;
 import com.xsdq.polaris.console.audit.AuditOperation;
 import com.xsdq.polaris.console.audit.AuditIgnore;
 
-import com.xsdq.polaris.application.command.SavePermissionCommand;
-import com.xsdq.polaris.application.dto.GrantImpactDTO;
-import com.xsdq.polaris.application.dto.PermissionDefinitionDTO;
-import com.xsdq.polaris.application.service.PermissionManagementService;
+import com.xsdq.polaris.application.identity.command.permission.SavePermissionCommand;
+import com.xsdq.polaris.application.identity.dto.permission.GrantImpactDTO;
+import com.xsdq.polaris.application.identity.dto.permission.PermissionDefinitionDTO;
+import com.xsdq.polaris.application.identity.service.PermissionManagementAppService;
 import com.xsdq.polaris.common.response.Response;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,9 +16,9 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/system/permissions")
 public class SystemPermissionController {
-  private final PermissionManagementService permissions;
+  private final PermissionManagementAppService permissions;
 
-  public SystemPermissionController(PermissionManagementService permissions) {
+  public SystemPermissionController(PermissionManagementAppService permissions) {
     this.permissions = permissions;
   }
 

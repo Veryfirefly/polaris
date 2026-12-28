@@ -3,9 +3,9 @@ package com.xsdq.polaris.infrastructure.security.config;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xsdq.polaris.application.security.PasswordEncryptor;
-import com.xsdq.polaris.application.service.AuthAppService;
-import com.xsdq.polaris.application.service.AuthorizationAppService;
+import com.xsdq.polaris.application.identity.port.PasswordEncryptor;
+import com.xsdq.polaris.application.identity.service.AuthAppService;
+import com.xsdq.polaris.application.identity.service.AuthorizationAppService;
 import com.xsdq.polaris.infrastructure.security.DatabaseDecisionAuthorizationManager;
 import com.xsdq.polaris.infrastructure.security.DefaultAccessDeniedHandler;
 import com.xsdq.polaris.infrastructure.security.DefaultAuthenticationEntryPoint;

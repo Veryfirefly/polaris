@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Optional;
 
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.model.tenant.TenantMenu;
-import com.xsdq.polaris.domain.repository.TenantMenuRepository;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantId;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantMenu;
+import com.xsdq.polaris.domain.identity.repository.TenantMenuRepository;
 import com.xsdq.polaris.infrastructure.mapper.TenantMenuMapper;
 import com.xsdq.polaris.infrastructure.persistence.TenantMenuPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.TenantMenuAssembler;

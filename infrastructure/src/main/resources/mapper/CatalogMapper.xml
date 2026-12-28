@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.CatalogMapper">
+<sql id="ref"><choose><when test="brand">biz_prd_brand</when><otherwise>biz_prd_category</otherwise></choose></sql>
+  <select id="references" resultType="com.xsdq.polaris.application.product.dto.catalog.CatalogReferenceDTO">
+    SELECT id,name,<choose><when test="brand">NULL</when><otherwise>parent_id</otherwise></choose> AS parent_id,enabled
+    FROM <include refid="ref"/> ORDER BY id <if test="lock">FOR UPDATE</if>
+  </select>
+  <insert id="addReference" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO <choose><when test="r.brand">biz_prd_brand</when><otherwise>biz_prd_category</otherwise></choose>
+    (name,enabled<if test="!r.brand">,parent_id</if>) VALUES (#{r.name},#{r.enabled}<if test="!r.brand">,#{r.parentId}</if>)
+  </insert>
+  <update id="changeReference">
+    UPDATE <include refid="ref"/> SET name=#{name},enabled=#{enabled}
+    <if test="!brand">,parent_id=#{parentId}</if> WHERE id=#{id}
+  </update>
+  <sql id="family">SELECT id,name,category_id,brand_id,kind,strategy,version FROM biz_prd_spu</sql>
+  <select id="families" resultType="com.xsdq.polaris.application.product.dto.product.ProductFamilyDTO"><include refid="family"/> ORDER BY id</select>
+  <select id="lock" resultType="com.xsdq.polaris.application.product.dto.product.ProductFamilyDTO"><include refid="family"/> WHERE id=#{id} FOR UPDATE</select>
+  <insert id="addFamily" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_prd_spu(name,category_id,brand_id,kind,strategy)
+    VALUES(#{f.product.name},#{f.product.categoryId},#{f.product.brandId},#{f.product.kind},#{f.product.strategy})
+  </insert>
+  <update id="editFamily">
+    UPDATE biz_prd_spu SET name=#{product.name},category_id=#{product.categoryId},brand_id=#{product.brandId},
+    strategy=#{product.strategy},version=version+1 WHERE id=#{id.value} AND version=#{version}
+  </update>
+  <select id="skuCodes" resultType="com.xsdq.polaris.infrastructure.mapper.CatalogMapper$SkuCode">
+    SELECT id,code FROM biz_prd_sku WHERE code IN
+    <foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
+  </select>
+  <select id="items" resultType="com.xsdq.polaris.infrastructure.mapper.CatalogMapper$Row">
+    SELECT id,spu_id,code,spec,strategy,fractional,track_material,threshold,warranty_months,certificate,enabled,version
+    FROM biz_prd_sku <choose><when test="spuId!=null">WHERE spu_id=#{spuId} ORDER BY id FOR UPDATE</when>
+    <otherwise>ORDER BY id DESC</otherwise></choose>
+  </select>
+  <select id="units" resultType="com.xsdq.polaris.infrastructure.mapper.CatalogMapper$Pack">
+    SELECT u.id,u.sku_id,u.name,u.factor,u.price,u.base_unit FROM biz_prd_unit u
+    JOIN biz_prd_sku s ON s.id=u.sku_id
+    WHERE u.deleted_at IS NULL <if test="spuId!=null">AND s.spu_id=#{spuId}</if> ORDER BY u.base_unit DESC,u.id
+  </select>
+  <select id="codes" resultType="com.xsdq.polaris.infrastructure.mapper.CatalogMapper$Barcode">
+    SELECT b.id,b.unit_id,b.code FROM biz_prd_barcode b JOIN biz_prd_unit u ON u.id=b.unit_id
+    JOIN biz_prd_sku s ON s.id=u.sku_id
+    WHERE b.deleted_at IS NULL AND u.deleted_at IS NULL <if test="spuId!=null">AND s.spu_id=#{spuId}</if> ORDER BY b.id
+  </select>
+  <select id="code" resultType="string">
+    SELECT code FROM
+    <choose>
+      <when test="type=='batch'">biz_inv_batch</when>
+      <when test="type=='material'">biz_inv_material</when>
+      <otherwise>biz_prd_sku</otherwise>
+    </choose>
+    WHERE id=#{id}
+  </select>
+  <insert id="addItem" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_prd_sku(spu_id,code,spec,strategy,fractional,track_material,threshold,warranty_months,certificate,enabled)
+    VALUES(#{i.variant.spuId.value},#{i.code},#{i.variant.spec},#{i.variant.strategy},#{i.variant.fractional},#{i.variant.trackMaterial},
+      #{i.variant.threshold},#{i.variant.warrantyMonths},#{i.variant.certificate},#{i.variant.enabled})
+  </insert>
+  <update id="editItem">
+    UPDATE biz_prd_sku SET spec=#{variant.spec},strategy=#{variant.strategy},fractional=#{variant.fractional},
+      track_material=#{variant.trackMaterial},threshold=#{variant.threshold},warranty_months=#{variant.warrantyMonths},
+      certificate=#{variant.certificate},enabled=#{variant.enabled},version=version+1 WHERE id=#{id.value} AND version=#{version}
+  </update>
+  <insert id="addUnit" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_prd_unit(sku_id,name,factor,price,base_unit) VALUES(#{u.skuId},#{u.name},#{u.factor},#{u.price},#{u.baseUnit})
+  </insert>
+  <update id="editUnit">UPDATE biz_prd_unit SET factor=#{factor},price=#{price},base_unit=#{baseUnit} WHERE id=#{id} AND deleted_at IS NULL</update>
+  <insert id="addCode">INSERT INTO biz_prd_barcode(unit_id,code) VALUES(#{unitId},#{code})</insert>
+  <update id="archiveCode">UPDATE biz_prd_barcode SET deleted_at=NOW(6),deleted_by=#{operator} WHERE id=#{id} AND deleted_at IS NULL</update>
+  <update id="archiveUnit">UPDATE biz_prd_unit SET deleted_at=NOW(6),deleted_by=#{operator} WHERE id=#{id} AND deleted_at IS NULL</update>
+</mapper>

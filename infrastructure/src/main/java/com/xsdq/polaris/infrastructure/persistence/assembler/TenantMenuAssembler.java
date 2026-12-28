@@ -1,9 +1,9 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.model.tenant.TenantMenu;
-import com.xsdq.polaris.domain.model.tenant.TenantMenuStatus;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantId;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantMenu;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantMenuStatus;
 import com.xsdq.polaris.infrastructure.persistence.TenantMenuPO;
 
 /**

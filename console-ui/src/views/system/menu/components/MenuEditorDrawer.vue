@@ -88,9 +88,7 @@
       <template v-if="!api">
         <div>
           <label>菜单图标</label>
-          <a-select v-model="form.icon" show-search allow-clear placeholder="选择图标">
-            <a-select-option v-for="icon in menuIcons" :key="icon" :value="icon"><a-icon :type="icon" /> {{ icon }}</a-select-option>
-          </a-select>
+          <menu-icon-picker v-model="form.icon" :route-name="form.name" />
         </div>
         <div>
           <label>显示设置</label>
@@ -120,11 +118,12 @@ import { isExternalLink } from '@/router/navigation'
 import { saveMenu } from '@/api/system'
 import PermissionEditor from '../../components/PermissionEditor'
 import PermissionSelector from '../../components/PermissionSelector'
+import MenuIconPicker from './MenuIconPicker'
 import { types, icons, flatten, overlaps } from '../tree'
 
 export default {
   name: 'MenuEditorDrawer',
-  components: { PermissionEditor, PermissionSelector },
+  components: { PermissionEditor, PermissionSelector, MenuIconPicker },
   props: {
     record: { type: Object, required: true },
     nodes: { type: Array, required: true },
@@ -138,7 +137,6 @@ export default {
       saving: false,
       creating: false,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE'],
-      menuIcons: ['cluster', 'link', 'global', 'taobao', 'setting', 'folder', 'user', 'team', 'safety', 'appstore', 'file-text', 'tool', 'shop', 'database', 'audit', 'dashboard'],
       external: isExternalLink(this.record.path),
       form: { path: '', component: '', url: '', method: 'GET', hidden: false, permissionId: undefined, ...this.record }
     }
@@ -214,6 +212,9 @@ export default {
           target: this.link ? '_blank' : null
         }
         await saveMenu({ id, type, parentId, title, name, sort, remark, ...details })
+        if (id && !this.api && this.record.icon !== f.icon) {
+          this.$store.commit('SET_MENU_ICON', { name: this.record.name, icon: f.icon })
+        }
         this.$message.success('保存成功')
         this.$emit('saved', parentId)
       } catch (error) {

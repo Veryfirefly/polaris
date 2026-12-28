@@ -42,6 +42,7 @@
         <jjwt.version>0.12.6</jjwt.version>
         <mybatis-plus.version>3.5.15</mybatis-plus.version>
         <ip2region.version>3.3.8</ip2region.version>
+        <archunit.version>1.4.1</archunit.version>
         <!-- 存量代码尚未按规则格式化(缩进/tab/参数final), 默认跳过checkstyle;
              完成 spotless:apply 与格式整改后改为 false 恢复质量门禁.
              临时开启: mvnd -Dcheckstyle.skip=false validate -->

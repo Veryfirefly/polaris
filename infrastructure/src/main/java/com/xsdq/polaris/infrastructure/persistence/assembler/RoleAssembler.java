@@ -1,7 +1,11 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.model.role.*;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.role.Role;
+import com.xsdq.polaris.domain.identity.model.role.RoleEntity;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.model.role.RoleStatus;
 import com.xsdq.polaris.infrastructure.persistence.RolePO;
 
 import java.util.Set;

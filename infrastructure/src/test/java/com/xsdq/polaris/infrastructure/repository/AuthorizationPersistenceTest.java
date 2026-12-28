@@ -1,7 +1,9 @@
 package com.xsdq.polaris.infrastructure.repository;
 
-import com.xsdq.polaris.domain.model.resource.*;
-import com.xsdq.polaris.domain.model.role.*;
+import com.xsdq.polaris.domain.identity.model.resource.*;
+import com.xsdq.polaris.domain.identity.model.permission.Permission;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionEntity;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
 import com.xsdq.polaris.infrastructure.persistence.assembler.MenuAssembler;
 import com.xsdq.polaris.infrastructure.persistence.assembler.PermissionAssembler;
 import org.junit.Test;

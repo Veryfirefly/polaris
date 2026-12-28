@@ -7,10 +7,10 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Map;
 
-import com.xsdq.polaris.domain.model.role.Permission;
-import com.xsdq.polaris.domain.model.role.PermissionEntity;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.PermissionStatus;
+import com.xsdq.polaris.domain.identity.model.permission.Permission;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionEntity;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionStatus;
 
 import org.junit.Test;
 

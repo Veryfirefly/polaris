@@ -5,12 +5,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.application.dto.MenuRouterDTO;
-import com.xsdq.polaris.application.service.MenuAppService;
+import com.xsdq.polaris.application.identity.dto.menu.MenuRouterDTO;
+import com.xsdq.polaris.application.identity.service.MenuAppService;
 import com.xsdq.polaris.common.response.Response;
 import com.xsdq.polaris.console.web.LoginRequest;
 import com.xsdq.polaris.console.web.LoginResponse;
-import com.xsdq.polaris.domain.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
 import com.xsdq.polaris.infrastructure.security.PolarisUserDetails;
 import com.xsdq.polaris.infrastructure.security.TokenManager;
 

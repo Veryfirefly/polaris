@@ -1,30 +1,30 @@
 package com.xsdq.polaris.infrastructure.config;
 
-import com.xsdq.polaris.application.security.PasswordEncryptor;
-import com.xsdq.polaris.application.security.ApiPatternPolicy;
+import com.xsdq.polaris.application.audit.port.LoginLogReader;
+import com.xsdq.polaris.application.audit.port.OperationLogReader;
+import com.xsdq.polaris.application.audit.service.AuditQueryAppService;
+import com.xsdq.polaris.application.identity.port.ApiPatternPolicy;
+import com.xsdq.polaris.application.identity.port.PasswordEncryptor;
+import com.xsdq.polaris.application.identity.port.SessionCleanup;
+import com.xsdq.polaris.application.identity.port.UserSessionRevoker;
+import com.xsdq.polaris.application.identity.service.AuthAppService;
+import com.xsdq.polaris.application.identity.service.AuthorizationAppService;
+import com.xsdq.polaris.application.identity.service.ManagementAccess;
+import com.xsdq.polaris.application.identity.service.MenuAppService;
+import com.xsdq.polaris.application.identity.service.MenuManagementAppService;
+import com.xsdq.polaris.application.identity.service.PermissionAppService;
+import com.xsdq.polaris.application.identity.service.PermissionManagementAppService;
+import com.xsdq.polaris.application.identity.service.RoleAppService;
+import com.xsdq.polaris.application.identity.service.SessionAppService;
+import com.xsdq.polaris.application.identity.service.UserAppService;
 import com.xsdq.polaris.application.security.OperatorContext;
-import com.xsdq.polaris.application.service.ManagementAccess;
-import com.xsdq.polaris.application.service.MenuManagementService;
-import com.xsdq.polaris.application.service.PermissionManagementService;
-import com.xsdq.polaris.application.security.UserSessionRevoker;
-import com.xsdq.polaris.application.audit.AuditLogReader;
-import com.xsdq.polaris.application.audit.AuditQueryService;
+import com.xsdq.polaris.domain.identity.repository.PermissionRepository;
+import com.xsdq.polaris.domain.identity.repository.ResourceRepository;
+import com.xsdq.polaris.domain.identity.repository.RoleRepository;
+import com.xsdq.polaris.domain.identity.repository.UserRepository;
+import com.xsdq.polaris.domain.identity.service.RoleDomainService;
+import com.xsdq.polaris.domain.identity.service.RolePermissionDomainService;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
-import com.xsdq.polaris.application.service.AuthAppService;
-import com.xsdq.polaris.application.service.AuthorizationAppService;
-import com.xsdq.polaris.application.service.MenuAppService;
-import com.xsdq.polaris.application.service.PermissionAppService;
-import com.xsdq.polaris.application.service.RoleAppService;
-import com.xsdq.polaris.application.service.UserAppService;
-import com.xsdq.polaris.application.security.SessionCleanup;
-import com.xsdq.polaris.application.service.SessionAppService;
-import com.xsdq.polaris.domain.repository.PermissionRepository;
-import com.xsdq.polaris.domain.repository.ResourceRepository;
-import com.xsdq.polaris.domain.repository.RoleRepository;
-import com.xsdq.polaris.domain.repository.UserRepository;
-import com.xsdq.polaris.domain.service.RoleDomainService;
-import com.xsdq.polaris.domain.service.RolePermissionDomainService;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -38,8 +38,8 @@ import org.springframework.context.annotation.Configuration;
 public class ApplicationServiceConfiguration {
 
 	@Bean
-	public AuditQueryService auditQueryService(AuditLogReader reader) {
-		return new AuditQueryService(reader);
+	public AuditQueryAppService auditQueryService(LoginLogReader logins, OperationLogReader operations) {
+		return new AuditQueryAppService(logins, operations);
 	}
 
 	@Bean
@@ -108,14 +108,14 @@ public class ApplicationServiceConfiguration {
 	}
 
 	@Bean
-	public PermissionManagementService permissionManagementService(PermissionRepository permissions,
+	public PermissionManagementAppService permissionManagementService(PermissionRepository permissions,
 			ResourceRepository resources, RoleRepository roles, ManagementAccess access) {
-		return new PermissionManagementService(permissions, resources, roles, access);
+		return new PermissionManagementAppService(permissions, resources, roles, access);
 	}
 
 	@Bean
-	public MenuManagementService menuManagementService(ResourceRepository resources,
+	public MenuManagementAppService menuManagementService(ResourceRepository resources,
 			PermissionRepository permissions, ManagementAccess access, ApiPatternPolicy patterns) {
-		return new MenuManagementService(resources, permissions, access, patterns);
+		return new MenuManagementAppService(resources, permissions, access, patterns);
 	}
 }

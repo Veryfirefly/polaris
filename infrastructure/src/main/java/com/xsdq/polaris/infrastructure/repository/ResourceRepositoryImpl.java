@@ -6,9 +6,9 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.xsdq.polaris.application.security.OperatorContext;
-import com.xsdq.polaris.domain.model.resource.Resource;
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.repository.ResourceRepository;
+import com.xsdq.polaris.domain.identity.model.resource.Resource;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.repository.ResourceRepository;
 import com.xsdq.polaris.infrastructure.mapper.MenuMapper;
 import com.xsdq.polaris.infrastructure.persistence.MenuPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.MenuAssembler;

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.PurchaseMapper">
+<select id="suppliers" resultType="map">
+    SELECT id,name,contact,phone,enabled FROM biz_pur_supplier ORDER BY id DESC
+  </select>
+  <select id="channels" resultType="map">
+    SELECT id,name,enabled FROM biz_pur_channel ORDER BY id DESC
+  </select>
+  <select id="orders" resultType="map">
+    SELECT o.id,o.code,s.name supplier,c.name channel,o.amount,o.fee,o.allocated,o.fee-o.allocated outstanding,
+      o.state,o.reason,o.created_at createdAt FROM biz_pur_order o JOIN biz_pur_supplier s ON o.supplier_id=s.id
+      JOIN biz_pur_channel c ON o.channel_id=c.id ORDER BY o.id DESC
+  </select>
+  <select id="lines" resultType="map">
+    SELECT l.id,l.order_id orderId,l.sku_id skuId,l.product_snapshot productSnapshot,l.unit_name unit,l.factor,l.price,l.qty,l.received,
+      l.qty-l.received remaining FROM biz_pur_order_line l ORDER BY l.id
+  </select>
+  <select id="demands" resultType="map">
+    SELECT r.id,r.reference_no referenceNo,r.sku_id skuId,r.needed_at neededAt,
+      r.requested-r.held-r.used-r.released shortage,a.order_line_id orderLineId,COALESCE(a.pending,0) pending
+    FROM biz_inv_reservation r LEFT JOIN (
+      SELECT reservation_id,order_line_id,SUM(qty-delivered) pending FROM biz_inv_allocation
+      WHERE closed=0 GROUP BY reservation_id,order_line_id
+    ) a ON a.reservation_id=r.id
+    WHERE r.state='OPEN' AND r.requested>r.held+r.used+r.released
+    ORDER BY r.needed_at IS NULL,r.needed_at,r.id
+  </select>
+  <select id="receipts" resultType="map">
+    SELECT r.code,o.code orderNo,r.id,s.name supplier,c.name channel,l.sku_id skuId,l.product_snapshot productSnapshot,l.unit_name unit,l.qty,l.actual,l.price,l.fee,
+      IF(EXISTS(SELECT 1 FROM biz_inv_batch b JOIN biz_inv_flow f ON b.id=f.batch_id
+        JOIN biz_inv_reversal v ON f.id=v.original_flow_id WHERE b.receipt_line_id=l.id),'已冲销','已入库') status,
+      l.order_fee orderFee,l.cost,l.cost/l.actual unitCost,l.warranty_months warrantyMonths,l.warranty_start warrantyStart
+      FROM biz_pur_receipt_line l JOIN biz_pur_receipt r ON r.id=l.receipt_id JOIN biz_pur_supplier s ON s.id=r.supplier_id
+      JOIN biz_pur_channel c ON c.id=r.channel_id LEFT JOIN biz_pur_order o ON o.id=r.order_id ORDER BY l.id DESC
+  </select>
+  <select id="batches" resultType="map">
+    SELECT b.id,b.code,b.sku_id skuId,b.qty,b.cost,b.total_cost totalCost,b.source,b.estimated,r.code receiptCode
+      FROM biz_inv_batch b LEFT JOIN biz_pur_receipt_line l ON b.receipt_line_id=l.id
+      LEFT JOIN biz_pur_receipt r ON r.id=l.receipt_id ORDER BY b.id DESC
+  </select>
+  <select id="returns" resultType="map">
+    SELECT t.id,t.code,b.code batch,t.qty,t.cost,t.agreed,t.fee,t.paid,t.closed,t.reason,
+      IF(t.closed,t.paid-t.cost-t.fee,NULL) profit FROM biz_pur_return t JOIN biz_inv_batch b ON b.id=t.batch_id ORDER BY t.id DESC
+  </select>
+  <select id="payments" resultType="map">
+    SELECT s.id,s.code,t.code returnNo,s.method,s.amount,s.reason,s.created_at createdAt FROM biz_pur_settlement s
+      JOIN biz_pur_return t ON s.return_id=t.id ORDER BY s.id DESC
+  </select>
+  <select id="adjustments" resultType="map">
+    SELECT a.id,a.code,b.code batch,a.amount,a.stock_delta stockDelta,a.issued_delta issuedDelta,a.reason,a.created_at createdAt
+      FROM biz_pur_adjustment a JOIN biz_inv_batch b ON a.batch_id=b.id ORDER BY a.id DESC
+  </select>
+  <insert id="partner" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO <choose><when test="supplier">biz_pur_supplier(name,contact,phone) VALUES(#{p.name},#{p.contact},#{p.phone})</when>
+    <otherwise>biz_pur_channel(name) VALUES(#{p.name})</otherwise></choose>
+  </insert>
+  <update id="updatePartner">
+    UPDATE <choose><when test="supplier">biz_pur_supplier SET contact=#{p.contact},phone=#{p.phone},</when>
+    <otherwise>biz_pur_channel SET</otherwise></choose> name=#{p.name},enabled=#{p.enabled} WHERE id=#{p.id}
+  </update>
+  <select id="received" resultType="com.xsdq.polaris.application.procurement.dto.ReceivedLineDTO">
+    SELECT l.sku_id,b.id batch_id,f.id flow_id,r.order_id,l.order_line_id,l.qty,ROUND(l.qty*l.price,2) subtotal,l.order_fee,r.code
+    FROM biz_pur_receipt r JOIN biz_pur_receipt_line l ON l.receipt_id=r.id
+    JOIN biz_inv_batch b ON b.receipt_line_id=l.id JOIN biz_inv_flow f ON f.batch_id=b.id AND f.action='RECEIPT'
+    WHERE r.id=#{id} ORDER BY l.sku_id,b.id
+  </select>
+  <update id="restoreLine">
+    UPDATE biz_pur_order_line SET received=received-#{qty} WHERE id=#{id} AND received>=#{qty}
+  </update>
+  <select id="available" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM biz_pur_supplier WHERE id=#{s} AND enabled=1)
+      AND EXISTS(SELECT 1 FROM biz_pur_channel WHERE id=#{c} AND enabled=1)
+  </select>
+  <select id="lock" resultType="com.xsdq.polaris.application.procurement.dto.PurchaseBalanceDTO">
+    SELECT id,supplier_id,channel_id,code,amount,fee,allocated,received_amount,state FROM biz_pur_order WHERE id=#{id} FOR UPDATE
+  </select>
+  <select id="pending" resultType="com.xsdq.polaris.application.procurement.dto.PendingOrderLineDTO">
+    SELECT id,sku_id,unit_name,factor,price,qty,received FROM biz_pur_order_line WHERE order_id=#{id} AND received &lt; qty
+  </select>
+  <insert id="insertOrder" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_pur_order(code,supplier_id,channel_id,amount,fee,state,operator_id)
+    VALUES(#{o.code},#{o.supplier.value},#{o.channel.value},#{o.amount},#{o.fee},#{o.state},#{user})
+  </insert>
+  <insert id="insertLine">
+    INSERT INTO biz_pur_order_line(order_id,sku_id,unit_name,factor,qty,price,product_snapshot)
+    VALUES(#{id},#{l.sku.value},#{l.unit},#{l.factor},#{l.qty},#{l.price},
+      (SELECT CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格')) FROM biz_prd_sku s JOIN biz_prd_spu p ON s.spu_id=p.id WHERE s.id=#{l.sku.value}))
+  </insert>
+  <update id="progress">
+    UPDATE biz_pur_order SET state=#{o.state},received_amount=#{o.receivedAmount},allocated=#{o.allocated},reason=#{reason} WHERE id=#{id} AND state IN ('OPEN','RECEIVED')
+  </update>
+  <update id="receiveLine">
+    UPDATE biz_pur_order_line SET received=received+#{qty} WHERE id=#{id} AND received+#{qty} &lt;= qty
+  </update>
+  <insert id="receipt" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_pur_receipt(code,order_id,supplier_id,channel_id,order_fee,fee,operator_id)
+    VALUES(#{r.purchase.code},#{id},#{r.purchase.supplier.value},#{r.purchase.channel.value},#{r.orderFee},#{r.purchase.fee},#{user})
+  </insert>
+  <insert id="entry" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_pur_receipt_line(receipt_id,order_line_id,sku_id,unit_name,factor,qty,price,actual,order_fee,fee,cost,warranty_months,warranty_start,product_snapshot)
+    VALUES(#{id},#{d.orderLineId},#{e.line.sku.value},#{e.line.unit},#{e.line.factor},#{e.line.qty},#{e.line.price},#{e.actual},
+      #{e.orderFee},#{e.fee},#{cost},#{d.warrantyMonths},#{d.warrantyStart},
+      (SELECT CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格')) FROM biz_prd_sku s JOIN biz_prd_spu p ON s.spu_id=p.id WHERE s.id=#{e.line.sku.value}))
+  </insert>
+  <insert id="returned">
+    INSERT INTO biz_pur_return(code,batch_id,qty,cost,agreed,fee,reason,operator_id)
+    SELECT #{r.code},id,#{r.qty},#{cost},#{r.agreed},#{r.fee},#{r.reason},#{user} FROM biz_inv_batch
+    WHERE id=#{r.batchId} AND receipt_line_id IS NOT NULL
+  </insert>
+  <select id="lockReturn" resultType="com.xsdq.polaris.domain.procurement.model.returns.PurchaseReturn">
+    SELECT agreed,paid,closed FROM biz_pur_return WHERE id=#{id} FOR UPDATE
+  </select>
+  <insert id="payment">
+    INSERT INTO biz_pur_settlement(code,return_id,amount,method,reason,operator_id) VALUES(#{p.code},#{p.returnId},#{p.amount},#{p.method},#{p.reason},#{user})
+  </insert>
+  <update id="settle">
+    UPDATE biz_pur_return SET paid=#{result.paid}, closed=#{result.closed} WHERE id=#{id} AND closed=0
+  </update>
+  <insert id="adjust">
+    INSERT INTO biz_pur_adjustment(code,batch_id,amount,stock_delta,issued_delta,reason,operator_id)
+    VALUES(#{a.code},#{a.batchId},#{a.amount},#{diff},#{a.amount}-#{diff},#{a.reason},#{user})
+  </insert>
+</mapper>

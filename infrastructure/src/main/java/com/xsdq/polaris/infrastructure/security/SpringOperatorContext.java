@@ -1,7 +1,7 @@
 package com.xsdq.polaris.infrastructure.security;
 
 import com.xsdq.polaris.application.security.OperatorContext;
-import com.xsdq.polaris.domain.model.user.UserId;
+import com.xsdq.polaris.domain.identity.model.user.UserId;
 import com.xsdq.polaris.infrastructure.transaction.AdministrationLock;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;

@@ -8,8 +8,8 @@ import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
-import com.xsdq.polaris.application.security.LoginRestriction;
-import com.xsdq.polaris.domain.model.user.UserStatus;
+import com.xsdq.polaris.application.identity.policy.LoginRestriction;
+import com.xsdq.polaris.domain.identity.model.user.UserStatus;
 import com.xsdq.polaris.infrastructure.cache.CacheAbility;
 import lombok.Data;
 

@@ -1,27 +1,31 @@
 package com.xsdq.verification;
 
+import static org.junit.Assert.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xsdq.polaris.PolarisApplication;
-import com.xsdq.polaris.application.audit.AuditFacts;
-import com.xsdq.polaris.application.command.AssignRolePermissionsCommand;
-import com.xsdq.polaris.application.service.RoleAppService;
-import com.xsdq.polaris.infrastructure.audit.AuditEvent;
-import com.xsdq.polaris.infrastructure.mapper.AuditTaskMapper;
-import com.xsdq.polaris.application.command.ChangeUserStatusCommand;
-import com.xsdq.polaris.application.command.CreateRoleCommand;
-import com.xsdq.polaris.application.command.CreateUserCommand;
-import com.xsdq.polaris.application.command.SavePermissionCommand;
-import com.xsdq.polaris.application.service.PermissionManagementService;
-import com.xsdq.polaris.application.service.SessionAppService;
-import com.xsdq.polaris.application.service.UserAppService;
+import com.xsdq.polaris.application.audit.capture.AuditFacts;
+import com.xsdq.polaris.application.audit.event.AuditEvent;
+import com.xsdq.polaris.application.audit.query.AuditQuery;
+import com.xsdq.polaris.application.audit.service.AuditQueryAppService;
+import com.xsdq.polaris.application.identity.command.permission.SavePermissionCommand;
+import com.xsdq.polaris.application.identity.command.role.AssignRolePermissionsCommand;
+import com.xsdq.polaris.application.identity.command.role.CreateRoleCommand;
+import com.xsdq.polaris.application.identity.command.user.ChangeUserStatusCommand;
+import com.xsdq.polaris.application.identity.command.user.CreateUserCommand;
+import com.xsdq.polaris.application.identity.service.PermissionManagementAppService;
+import com.xsdq.polaris.application.identity.service.RoleAppService;
+import com.xsdq.polaris.application.identity.service.SessionAppService;
+import com.xsdq.polaris.application.identity.service.UserAppService;
 import com.xsdq.polaris.application.transaction.WriteTransaction;
 import com.xsdq.polaris.common.errors.BizException;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.repository.PermissionRepository;
-import com.xsdq.polaris.domain.repository.RoleRepository;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.repository.PermissionRepository;
+import com.xsdq.polaris.domain.identity.repository.RoleRepository;
 import com.xsdq.polaris.infrastructure.cache.RoleCache;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
+import com.xsdq.polaris.infrastructure.mapper.AuditTaskMapper;
 import com.xsdq.polaris.infrastructure.mapper.CleanupTaskMapper;
 import com.xsdq.polaris.infrastructure.mapper.UserMapper;
 import com.xsdq.polaris.infrastructure.security.PolarisUserDetails;
@@ -32,23 +36,6 @@ import com.xsdq.polaris.infrastructure.transaction.CleanupOutbox;
 import com.xsdq.polaris.infrastructure.transaction.CleanupTask;
 import com.xsdq.polaris.infrastructure.transaction.CleanupWorker;
 import io.jsonwebtoken.Jwts;
-import org.apache.ibatis.session.SqlSession;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.transaction.IllegalTransactionStateException;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.UnexpectedRollbackException;
-import org.springframework.transaction.support.AbstractPlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -64,8 +51,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
-
-import static org.junit.Assert.*;
+import org.apache.ibatis.session.SqlSession;
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.UnexpectedRollbackException;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 仅手工运行，使用隔离实例和 dev/migrations/README.md 中的合成数据。 */
 public class TransactionProductionIT {
@@ -75,22 +75,7 @@ public class TransactionProductionIT {
 
   @BeforeClass
   public static void start() {
-    int mysql = Integer.parseInt(System.getenv("POLARIS_TEST_MYSQL_PORT"));
-    int redis = Integer.parseInt(System.getenv("POLARIS_TEST_REDIS_PORT"));
-    String password = System.getenv("POLARIS_TEST_PASSWORD");
-    assertTrue(mysql > 0 && mysql <= 65535 && mysql != 3306);
-    assertTrue(redis > 0 && redis <= 65535 && redis != 6379);
-    assertTrue(password != null && !password.isBlank());
-    context = new SpringApplicationBuilder(PolarisApplication.class, Probe.class).run(
-        "--server.port=0", "--server.address=127.0.0.1",
-        "--spring.datasource.url=jdbc:mysql://127.0.0.1:" + mysql + "/polaris?useSSL=false&allowPublicKeyRetrieval=true",
-        "--spring.datasource.username=root", "--spring.datasource.password=" + password,
-        "--spring.data.redis.url=redis://127.0.0.1:" + redis,
-        "--polaris.audit.trusted-proxies=127.0.0.1/32",
-        "--polaris.audit.ipv4-xdb=" + System.getenv().getOrDefault("POLARIS_TEST_XDB", ""),
-        "--spring.data.redis.password=", "--polaris.cleanup.poll-ms=3600000",
-        "--mybatis-plus.mapper-locations=classpath:/mapper/**.xml,classpath:/verification/Probe.xml",
-        "--polaris.security.token.signing-key=" + UUID.randomUUID());
+    context = IsolatedApplication.start(Probe.class);
     users = context.getBean(UserMapper.class);
     probe = context.getBean(Probe.class);
     assertEquals("testadmin", users.selectById(1L).getAccount());
@@ -242,11 +227,13 @@ public class TransactionProductionIT {
       var history = call(client, api, "GET", "/system/audit/logins?requestId=" + trace(wrong), token, null);
       assertEquals(history.body(), 200, history.statusCode());
       var row = mapper.readTree(history.body()).at("/data/records/0");
+      assertAuditRow(row, true, false);
       assertEquals("LOGIN_FAILURE", row.path("eventType").asText());
       assertFalse(row.has("failureReason"));
       var details = call(client, api, "GET", "/system/audit/logins/" + row.path("id").asLong(), token, null);
       assertEquals(details.body(), 200, details.statusCode());
       var detail = mapper.readTree(details.body()).path("data");
+      assertAuditRow(detail, true, true);
       assertEquals("INVALID_PASSWORD", detail.path("failureReason").asText());
       assertEquals("8.8.8.8", detail.path("ipAddr").asText());
       assertEquals("DESKTOP", detail.path("deviceType").asText());
@@ -272,11 +259,13 @@ public class TransactionProductionIT {
       var operations = call(client, api, "GET", "/system/audit/operations?requestId=" + trace(update), token, null);
       assertEquals(operations.body(), 200, operations.statusCode());
       var operation = mapper.readTree(operations.body()).at("/data/records/0");
+      assertAuditRow(operation, false, false);
       assertEquals("修改角色", operation.path("operationName").asText());
       assertFalse(operation.has("parameter"));
       String path = "/system/audit/operations/" + operation.path("id").asLong();
       var changes = call(client, api, "GET", path, token, null);
       assertEquals(changes.body(), 200, changes.statusCode());
+      assertAuditRow(mapper.readTree(changes.body()).path("data"), false, true);
       var delta = mapper.readTree(mapper.readTree(changes.body()).at("/data/changes").asText());
       assertEquals(1, delta.size());
       assertEquals("name", delta.path(0).path("field").asText());
@@ -289,6 +278,7 @@ public class TransactionProductionIT {
       assertEquals("VALIDATION_FAILURE", sql.selectOne("probe.outcome", trace(invalid)));
       assertEquals(0, (int) sql.selectOne("probe.operationCount", trace(operations)));
       assertEquals(0, (int) sql.selectOne("probe.operationCount", trace(login)));
+      checkAuditFiltersAndLegacyData(client, api, token, name, trace(wrong));
 
       long query = sql.selectOne("probe.auditQueryPermission");
       var role = context.getBean(RoleAppService.class);
@@ -299,10 +289,21 @@ public class TransactionProductionIT {
       String limited = "Bearer " + mapper.readTree(signIn.body()).at("/data/access_token").asText();
       var page = call(client, api, "GET", "/system/audit/operations?size=2", limited, null);
       assertEquals(page.body(), 200, page.statusCode());
+      assertEquals(403, call(client, api, "GET", "/system/audit/logins", limited, null).statusCode());
+      String loginPath = "/system/audit/logins/" + row.path("id").asLong();
+      assertEquals(403, call(client, api, "GET", loginPath, limited, null).statusCode());
       var denied = call(client, api, "GET", path, limited, null);
       assertEquals(403, denied.statusCode());
       await(() -> (int) sql.selectOne("probe.operationCount", trace(denied)) == 1);
       assertEquals("ACCESS_DENIED", sql.selectOne("probe.outcome", trace(denied)));
+      long loginQuery = sql.selectOne("probe.loginQueryPermission");
+      role.assignPermissions(roleId, new AssignRolePermissionsCommand(Set.of(loginQuery)));
+      var refresh = call(client, api, "POST", "/auth/login", null,
+          mapper.writeValueAsString(Map.of("account", "r" + name, "password", password)));
+      String loginOnly = "Bearer " + mapper.readTree(refresh.body()).at("/data/access_token").asText();
+      assertEquals(200, call(client, api, "GET", "/system/audit/logins", loginOnly, null).statusCode());
+      assertEquals(403, call(client, api, "GET", loginPath, loginOnly, null).statusCode());
+      assertEquals(403, call(client, api, "GET", "/system/audit/operations", loginOnly, null).statusCode());
       var deletion = call(client, api, "DELETE", "/system/users/" + reader.userId(), token, null);
       assertEquals(deletion.body(), 200, deletion.statusCode());
       await(() -> (int) sql.selectOne("probe.loginCount", trace(deletion)) == 1);
@@ -311,6 +312,68 @@ public class TransactionProductionIT {
       assertEquals(0, (int) sql.selectOne("probe.doneWithPayload"));
     } finally {
       SecurityContextHolder.clearContext();
+    }
+  }
+
+  // 固定原四个 HTTP 响应的 JSON 形状，独立于 DTO 和 MyBatis 的实现。
+  private static void assertAuditRow(JsonNode row, boolean login, boolean detail) {
+    var fields = new java.util.HashSet<>(Set.of("id", "createTime", "requestId", "account", "nickname",
+        "eventType", "operationName", "reqMethod", "ipAddr", "country", "province", "city", "result"));
+    if (detail) fields.addAll(Set.of("eventId", "userId", "operatorId", "failureReason", "userAgent",
+        "deviceType", "os", "osVersion", "platform", "browser", "browserVersion", "engine",
+        "engineVersion", "district", "isp", "targetId", "url", "permissionCode", "parameter",
+        "response", "changes", "sessionState"));
+    assertEquals(fields.size(), row.size());
+    for (String key : fields) {
+      assertTrue(key, row.has(key));
+      if (row.get(key).isNull()) continue;
+      if (Set.of("id", "userId", "operatorId", "targetId").contains(key)) {
+        assertTrue(key, row.get(key).isIntegralNumber());
+      } else {
+        assertTrue(key, row.get(key).isTextual());
+      }
+    }
+    if (login) {
+      for (String field : List.of("nickname", "operationName", "reqMethod")) assertTrue(row.get(field).isNull());
+      if (detail) {
+        for (String field : List.of("targetId", "url", "permissionCode", "parameter", "response", "changes",
+            "sessionState")) assertTrue(row.get(field).isNull());
+      }
+    } else {
+      assertTrue(row.get("eventType").isNull());
+    }
+  }
+
+  private static void checkAuditFiltersAndLegacyData(HttpClient client, String api, String token,
+                                                      String account, String request) throws Exception {
+    var json = context.getBean(ObjectMapper.class);
+    var sql = context.getBean(SqlSession.class);
+    String id = UUID.randomUUID().toString();
+    sql.insert("probe.legacyOperation", id);
+    String url = "/system/audit/operations?keyword=旧昵称&operationName=历史&start=2025-07-12"
+        + "&end=2025-07-12&result=SUCCESS&ip=127.0.0.1&requestId=" + id + "&size=1";
+    var page = json.readTree(call(client, api, "GET", url, token, null).body()).path("data");
+    assertEquals(4, page.size());
+    assertEquals(1, page.get("page").asInt());
+    assertEquals(1, page.get("size").asInt());
+    assertEquals(1, page.get("total").asInt());
+    var item = page.at("/records/0");
+    assertEquals("旧昵称", item.get("nickname").asText());
+    var next = json.readTree(call(client, api, "GET", url + "&page=2", token, null).body()).path("data");
+    assertEquals(0, next.get("records").size());
+    assertEquals(1, next.get("total").asInt());
+    var legacy = call(client, api, "GET", "/system/audit/operations/" + item.get("id").asLong(), token, null);
+    var detail = json.readTree(legacy.body()).path("data");
+    assertEquals("/old", detail.get("url").asText());
+    assertTrue(detail.get("parameter").isNull());
+    assertTrue(detail.get("response").isNull());
+    String filter = "/system/audit/logins?requestId=" + request + "&keyword=" + account
+        + "&ip=8.8.8.8&result=FAILURE&eventType=";
+    for (String type : List.of("LOGIN_FAILURE", "LOGIN_SUCCESS")) {
+      var result = call(client, api, "GET", filter + type, token, null);
+      var data = json.readTree(result.body()).path("data");
+      assertEquals(type.equals("LOGIN_FAILURE") ? 1 : 0, data.get("total").asInt());
+      assertEquals(data.get("total").asInt(), data.get("records").size());
     }
   }
 
@@ -328,6 +391,44 @@ public class TransactionProductionIT {
         : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
   }
 
+  private static AuditEvent assertPayloadRoundTrip(ObjectMapper json, String payload) throws IOException {
+    var event = json.readValue(payload, AuditEvent.class);
+    // 比较入库 JSON。统一从实际字节解析数字，避免把同一个 ID 的 IntNode 与 LongNode 当作协议差异。
+    assertEquals(json.readTree(payload), json.readTree(json.writeValueAsBytes(event)));
+    return event;
+  }
+
+  @Test
+  public void legacyOperationTaskKeepsItsFlatPayloadAndBusinessFields() throws Exception {
+    var json = context.getBean(ObjectMapper.class);
+    var tasks = context.getBean(AuditTaskMapper.class);
+    var sql = context.getBean(SqlSession.class);
+    String id = UUID.randomUUID().toString();
+    String request = UUID.randomUUID().toString();
+    String payload = """
+        {"eventId":"%s","requestId":"%s","createTime":"2025-07-12T14:00:00.123456","operatorId":1,
+        "userId":1,"account":"testadmin","nickname":"测试","ipAddr":"127.0.0.1","userAgent":"agent",
+        "result":"SUCCESS","failureReason":null,"eventType":null,"targetId":42,"operationName":"修改商品",
+        "permissionCode":"biz:product:edit","reqMethod":"PUT","url":"/products/42",
+        "parameter":"{}","response":"HTTP 200","changes":"[]","sessionState":"UNKNOWN"}
+        """.formatted(id, request);
+    assertPayloadRoundTrip(json, payload);
+    tasks.enqueue(id, payload);
+    await(() -> "DONE:0:0".equals(sql.selectOne("probe.auditState", id)));
+    var service = context.getBean(AuditQueryAppService.class);
+    var filter = new AuditQuery(1, 10, null, null, null, null, null, request, null, null);
+    var result = service.listOperationLogs(filter);
+    assertEquals(1, result.total());
+    var detail = service.getOperationLog(result.records().getFirst().id());
+    assertEquals(id, detail.eventId());
+    assertEquals(Long.valueOf(42L), detail.targetId());
+    assertEquals("测试", detail.nickname());
+    assertEquals("biz:product:edit", detail.permissionCode());
+    assertEquals("[]", detail.changes());
+    assertEquals("UNKNOWN", detail.sessionState());
+    assertEquals(0, service.listLoginLogs(filter).total());
+  }
+
   @Test
   public void auditRecoveryKeepsFailedPayloadAndPurgesOnlyExpiredCompletions() throws Exception {
     var sql = context.getBean(SqlSession.class);
@@ -340,11 +441,17 @@ public class TransactionProductionIT {
     await(() -> "FAILED:8:1".equals(sql.selectOne("probe.auditState", id)));
     mapper.purge();
     assertEquals("FAILED:8:1", sql.selectOne("probe.auditState", id));
-    var event = new AuditEvent(id, request, java.time.LocalDateTime.now(), null, null, "unknown",
-        "Test", "127.0.0.1", null, "FAILURE", "ACCOUNT_NOT_FOUND", "LOGIN_FAILURE",
-        null, null, null, null, null, null, null, null, null);
-    sql.update("probe.correctAudit", Map.of("id", id,
-        "payload", context.getBean(ObjectMapper.class).writeValueAsString(event)));
+    // 旧版任务使用原始 JSON，不通过当前版本的构造器生成测试输入。
+    String payload = """
+        {"eventId":"%s","requestId":"%s","createTime":"2025-07-12T14:00:00","operatorId":null,
+        "userId":null,"account":"unknown","nickname":"Test","ipAddr":"127.0.0.1","userAgent":null,
+        "result":"FAILURE","failureReason":"ACCOUNT_NOT_FOUND","eventType":"LOGIN_FAILURE",
+        "targetId":null,"operationName":null,"permissionCode":null,"reqMethod":null,"url":null,
+        "parameter":null,"response":null,"changes":null,"sessionState":null}
+        """.formatted(id, request);
+    var json = context.getBean(ObjectMapper.class);
+    var event = assertPayloadRoundTrip(json, payload);
+    sql.update("probe.correctAudit", Map.of("id", id, "payload", payload));
     await(() -> "DONE:0:0".equals(sql.selectOne("probe.auditState", id)));
     assertEquals(0, mapper.claim(id, UUID.randomUUID().toString()));
     assertEquals(1, (int) sql.selectOne("probe.loginCount", request));
@@ -363,7 +470,7 @@ public class TransactionProductionIT {
   public void grantAndBothInvalidationsFollowTheOuterCommit() throws Exception {
     asAdmin();
     try {
-      var service = context.getBean(PermissionManagementService.class);
+      var service = context.getBean(PermissionManagementAppService.class);
       var roles = context.getBean(RoleRepository.class);
       var permissions = context.getBean(PermissionRepository.class);
       var cache = context.getBean(RoleCache.class);

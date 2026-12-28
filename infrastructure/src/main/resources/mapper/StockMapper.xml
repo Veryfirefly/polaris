@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.StockMapper">
+<select id="lock" resultType="com.xsdq.polaris.infrastructure.persistence.StockRow$Policy">
+    SELECT s.id,COALESCE(s.strategy,p.strategy),s.fractional,s.track_material,s.threshold,s.enabled,u.name
+    FROM biz_prd_sku s JOIN biz_prd_spu p ON p.id=s.spu_id
+    JOIN biz_prd_unit u ON u.sku_id=s.id AND u.base_unit=1 AND u.deleted_at IS NULL
+    WHERE s.id=#{id} AND p.kind='GOODS' FOR UPDATE
+  </select>
+  <select id="blocked" resultType="string">
+    SELECT CONCAT('剩余 ',b.qty,'，占用 ',r.held,'，未完成预占 ',r.active_count,'，不良品 ',d.qty)
+      FROM (SELECT COALESCE(SUM(qty),0) qty FROM biz_inv_batch WHERE sku_id=#{id}) b
+      CROSS JOIN (SELECT COUNT(*) active_count,COALESCE(SUM(held),0) held FROM biz_inv_reservation WHERE sku_id=#{id} AND state='OPEN') r
+      CROSS JOIN (SELECT COALESCE(SUM(qty),0) qty FROM biz_inv_defect WHERE sku_id=#{id} AND state IN ('STORE','SENT','REPAIR')) d
+      WHERE b.qty>0 OR r.active_count>0 OR d.qty>0
+  </select>
+  <select id="factor" resultType="java.math.BigDecimal">
+    SELECT factor FROM biz_prd_unit WHERE sku_id=#{id} AND name=#{name} AND deleted_at IS NULL
+  </select>
+  <select id="batches" resultType="com.xsdq.polaris.infrastructure.persistence.StockRow">
+    SELECT id,sku_id,original_qty,qty,cost,total_cost,reserved FROM biz_inv_batch WHERE sku_id=#{id} AND qty>0 ORDER BY created_at,id
+  </select>
+  <select id="batch" resultType="com.xsdq.polaris.infrastructure.persistence.StockRow">
+    SELECT id,sku_id,original_qty,qty,cost,total_cost,reserved FROM biz_inv_batch WHERE id=#{id}
+  </select>
+  <select id="materials" resultType="com.xsdq.polaris.domain.inventory.repository.StockRepository$Material">
+    SELECT m.id,m.batch_id,m.qty,m.reserved FROM biz_inv_material m JOIN biz_inv_batch b ON b.id=m.batch_id WHERE b.sku_id=#{id} AND m.qty>0 ORDER BY m.qty-m.reserved,m.id
+  </select>
+  <update id="material">
+    UPDATE biz_inv_material SET qty=#{m.qty}, reserved=#{m.reserved} WHERE id=#{m.id}
+  </update>
+  <insert id="receive" useGeneratedKeys="true" keyProperty="key.id">
+    INSERT INTO biz_inv_batch(code,sku_id,receipt_line_id,source,supplier_id,channel_id,source_date,estimated,original_qty,original_cost,qty,cost,total_cost)
+    VALUES(#{code},#{b.sku.value},#{s.line},#{s.kind},#{s.supplier},#{s.channel},#{s.date},#{s.estimated},#{b.qty},#{b.cost},#{b.qty},#{b.cost},#{b.cost})
+  </insert>
+  <insert id="roll">
+    INSERT INTO biz_inv_material(batch_id,code,qty) VALUES(#{id},#{code},#{qty})
+  </insert>
+  <insert id="flow">
+    INSERT INTO biz_inv_flow(batch_id,material_id,action,reference_no,qty,cost,balance,operator_id,note,product_snapshot)
+    VALUES(#{id},#{material},#{e.action},#{e.reference},#{qty},#{cost},#{balance},#{e.operator},#{e.reason},
+      (SELECT CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格')) FROM biz_prd_sku s JOIN biz_prd_spu p ON s.spu_id=p.id WHERE s.id=(SELECT sku_id FROM biz_inv_batch WHERE id=#{id})))
+  </insert>
+  <update id="change">
+    UPDATE biz_inv_batch SET qty=#{b.qty},cost=#{b.cost},total_cost=#{b.totalCost},reserved=#{b.reserved} WHERE id=#{b.id.value}
+  </update>
+</mapper>
