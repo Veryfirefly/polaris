@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.InventoryMapper">
+<select id="levels" resultType="map">
+    SELECT s.id,s.id skuId,s.code,COALESCE(s.strategy,p.strategy) policy,u.name unit,
+     COALESCE(q.qty,0) qty,COALESCE(h.held,0) held,COALESCE(q.qty,0)-COALESCE(h.held,0) available,
+     COALESCE(h.shortage,0) shortage,COALESCE(h.shortage,0)-COALESCE(a.pending,0) suggested,
+     m.longest,s.threshold
+     FROM biz_prd_sku s JOIN biz_prd_spu p ON s.spu_id=p.id
+     JOIN biz_prd_unit u ON u.sku_id=s.id AND u.deleted_at IS NULL AND u.base_unit=1
+     LEFT JOIN (SELECT sku_id,SUM(qty) qty FROM biz_inv_batch GROUP BY sku_id) q ON s.id=q.sku_id
+     LEFT JOIN (SELECT sku_id,SUM(held) held,SUM(requested-held-used-released) shortage FROM biz_inv_reservation WHERE state='OPEN' GROUP BY sku_id) h ON s.id=h.sku_id
+     LEFT JOIN (SELECT r.sku_id,SUM(a.qty-a.delivered) pending FROM biz_inv_allocation a JOIN biz_inv_reservation r ON a.reservation_id=r.id
+       WHERE a.closed=0 AND r.state='OPEN' GROUP BY r.sku_id) a ON s.id=a.sku_id
+     LEFT JOIN (SELECT b.sku_id,MAX(m.qty-m.reserved) longest FROM biz_inv_material m JOIN biz_inv_batch b ON m.batch_id=b.id GROUP BY b.sku_id) m ON m.sku_id=s.id
+     WHERE p.kind='GOODS' ORDER BY s.id
+  </select>
+  <select id="batches" resultType="map">
+    SELECT b.id,b.code,b.sku_id skuId,b.source,b.qty,b.reserved,b.qty-b.reserved available,b.estimated,b.created_at createdAt,
+     s.name supplier,c.name channel <if test="costs">,b.cost,b.total_cost totalCost,b.original_cost originalCost</if>
+     FROM biz_inv_batch b LEFT JOIN biz_pur_supplier s ON b.supplier_id=s.id LEFT JOIN biz_pur_channel c ON b.channel_id=c.id ORDER BY b.id DESC
+  </select>
+  <select id="rolls" resultType="map">
+    SELECT m.id,m.code,b.sku_id skuId,b.id batchId,b.code batch,m.qty,m.reserved,m.qty-m.reserved available,
+     IF(m.qty>0 AND m.qty &lt; s.threshold, '余料提醒','') warning FROM biz_inv_material m JOIN biz_inv_batch b ON m.batch_id=b.id
+     JOIN biz_prd_sku s ON b.sku_id=s.id ORDER BY m.qty-m.reserved,m.id
+  </select>
+  <select id="flows" resultType="map">
+    SELECT f.id,f.product_snapshot productSnapshot,f.batch_id batchId,b.code batch,b.sku_id skuId,f.action,f.reference_no referenceNo,f.qty,f.balance,
+    f.operator_id operatorId,f.note,f.created_at createdAt <if test="costs">,f.cost</if>
+    FROM biz_inv_flow f JOIN biz_inv_batch b ON b.id=f.batch_id ORDER BY f.id DESC
+  </select>
+  <select id="reservations" resultType="map">
+    SELECT r.id,r.product_snapshot productSnapshot,r.code,r.reference_no referenceNo,r.business_type businessType,r.sku_id skuId,r.batch_id batchId,
+    r.material_id materialId,r.requested,r.held,r.used,r.released,r.requested-r.held-r.used-r.released shortage,r.paid,
+    r.requested-r.held-r.used-r.released-COALESCE(a.pending,0) suggested,r.needed_at neededAt,r.expires_at expiresAt,
+    r.state,r.created_at createdAt,CASE WHEN r.state='OPEN' AND r.expires_at &lt; NOW() THEN '已超期'
+    WHEN r.state='OPEN' AND r.expires_at &lt; DATE_ADD(NOW(),INTERVAL 1 DAY) THEN '即将到期'
+    WHEN r.state='OPEN' AND r.created_at &lt; DATE_SUB(NOW(),INTERVAL 30 DAY) THEN '长期未领用' ELSE '' END warning
+    FROM biz_inv_reservation r LEFT JOIN (SELECT reservation_id,SUM(qty-delivered) pending FROM biz_inv_allocation WHERE closed=0 GROUP BY reservation_id) a
+    ON a.reservation_id=r.id ORDER BY r.needed_at IS NULL,r.needed_at,r.id
+  </select>
+  <select id="allocations" resultType="map">
+    SELECT a.id,r.sku_id skuId,r.reference_no referenceNo,o.code orderNo,a.order_line_id orderLineId,a.qty,a.delivered,a.closed
+    FROM biz_inv_allocation a JOIN biz_inv_reservation r ON r.id=a.reservation_id
+    JOIN biz_pur_order_line l ON l.id=a.order_line_id JOIN biz_pur_order o ON o.id=l.order_id ORDER BY a.id DESC
+  </select>
+  <select id="notices" resultType="map">
+    SELECT id,reference_no referenceNo,message,created_at createdAt FROM biz_inv_notice WHERE recipient_id=#{user} ORDER BY id DESC
+  </select>
+  <select id="counts" resultType="map">
+    SELECT c.id,c.product_snapshot productSnapshot,c.code,c.sku_id skuId,c.batch_id batchId,c.material_id materialId,c.defect_id defectId,
+    c.snapshot,c.expected,c.actual,c.actual-c.expected difference,c.counted_at countedAt,c.created_at createdAt,c.reason,c.state
+    FROM biz_inv_count c ORDER BY c.id DESC
+  </select>
+  <select id="defects" resultType="map">
+    SELECT d.id,d.product_snapshot productSnapshot,d.code,d.sku_id skuId,d.source,d.reference_no referenceNo,d.qty,d.reason,d.state,d.supplier_id supplierId,
+    s.name supplier <if test="costs">,d.cost</if> FROM biz_inv_defect d LEFT JOIN biz_pur_supplier s ON d.supplier_id=s.id ORDER BY d.id DESC
+  </select>
+  <select id="losses" resultType="map">
+    SELECT l.id,d.code,l.action,l.qty,l.reason,l.created_at createdAt,l.operator_id operatorId <if test="costs">,l.amount</if>
+    FROM biz_inv_defect_log l JOIN biz_inv_defect d ON d.id=l.defect_id ORDER BY l.id DESC
+  </select>
+  <select id="defectSummary" resultType="map">
+    SELECT d.sku_id skuId,COALESCE(s.name,'来源待确认') supplier,
+      SUM(IF(d.state='STORE',d.qty,0)) inStore,SUM(IF(d.state='SENT',d.qty,0)) atSupplier,
+      SUM(IF(d.state='REPAIR',d.qty,0)) repairing,SUM(d.qty) pending
+      <if test="costs">,SUM(d.cost) cost</if>
+    FROM biz_inv_defect d LEFT JOIN biz_pur_supplier s ON s.id=d.supplier_id
+    WHERE d.state IN ('STORE','REPAIR','SENT')
+    GROUP BY d.supplier_id,s.name,d.sku_id ORDER BY d.supplier_id,d.sku_id
+  </select>
+  <insert id="claim">
+    INSERT INTO biz_inv_operation(code,action,reference_no,operator_id,reason) VALUES(#{code},#{action},#{ref},#{user},#{reason})
+  </insert>
+  <select id="used" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM biz_inv_operation WHERE code=#{code})
+  </select>
+  <select id="floating" resultType="java.math.BigDecimal">
+    SELECT COALESCE(SUM(held),0) FROM biz_inv_reservation WHERE sku_id=#{sku} AND state='OPEN' AND batch_id IS NULL
+  </select>
+  <insert id="saveHold">
+    INSERT INTO biz_inv_reservation(code,business_type,reference_no,sku_id,batch_id,material_id,requested,held,needed_at,expires_at,paid,state,operator_id,product_snapshot)
+    VALUES(#{r.code},#{r.businessType},#{r.referenceNo},#{r.skuId},#{r.batchId},#{r.materialId},#{r.requested},#{r.held},#{r.neededAt},#{r.expiresAt},#{r.paid},#{r.state},#{r.operatorId},
+      (SELECT CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格')) FROM biz_prd_sku s JOIN biz_prd_spu p ON s.spu_id=p.id WHERE s.id=#{r.skuId}))
+  </insert>
+  <select id="hold" resultType="com.xsdq.polaris.domain.inventory.model.reservation.Reservation">
+    SELECT id,code,business_type,reference_no,sku_id,batch_id,material_id,requested,held,used,released,needed_at,expires_at,paid,state,operator_id
+    FROM biz_inv_reservation WHERE id=#{id} FOR UPDATE
+  </select>
+  <update id="changeHold">
+    UPDATE biz_inv_reservation SET held=#{r.held},requested=#{r.requested},used=#{r.used},released=#{r.released},state=#{r.state},
+    expires_at=#{r.expiresAt},batch_id=#{r.batchId},material_id=#{r.materialId} WHERE id=#{r.id} AND state='OPEN'
+  </update>
+  <select id="due" resultType="long">
+    SELECT id FROM biz_inv_reservation WHERE state='OPEN' AND paid=0 AND business_type='RETAIL' AND expires_at &lt;= NOW() LIMIT 100
+  </select>
+  <select id="conflicts" resultType="long">
+    SELECT id FROM biz_inv_reservation WHERE state='OPEN' AND sku_id=#{sku} AND held>0
+    AND (batch_id IS NULL OR batch_id=#{batch}) AND (material_id IS NULL OR material_id=#{material}) ORDER BY batch_id IS NULL,needed_at DESC,id DESC
+  </select>
+  <insert id="notice">
+    INSERT INTO biz_inv_notice(reference_no,recipient_id,message) VALUES(#{ref},#{user},#{message})
+  </insert>
+  <select id="supply" resultType="com.xsdq.polaris.application.inventory.dto.IncomingSupplyDTO">
+    SELECT l.id,l.sku_id,(l.qty-l.received)*l.factor,o.operator_id FROM biz_pur_order_line l
+    JOIN biz_pur_order o ON l.order_id=o.id WHERE l.id=#{line} AND o.state='OPEN' FOR UPDATE
+  </select>
+  <select id="pending" resultType="java.math.BigDecimal">
+    SELECT COALESCE(SUM(qty-delivered),0) FROM biz_inv_allocation WHERE closed=0
+    <if test="line!=null">AND order_line_id=#{line}</if><if test="reservation!=null">AND reservation_id=#{reservation}</if>
+  </select>
+  <insert id="link">
+    INSERT INTO biz_inv_allocation(order_line_id,reservation_id,qty,operator_id) VALUES(#{line},#{hold},#{qty},#{user})
+  </insert>
+  <select id="links" resultType="com.xsdq.polaris.application.inventory.dto.ArrivalAllocationDTO">
+    SELECT a.id,a.reservation_id,a.qty-a.delivered,r.operator_id FROM biz_inv_allocation a JOIN biz_inv_reservation r ON r.id=a.reservation_id
+    WHERE a.order_line_id=#{line} AND a.closed=0 ORDER BY r.needed_at IS NULL,r.needed_at,r.id FOR UPDATE
+  </select>
+  <update id="deliver">
+    UPDATE biz_inv_allocation SET closed=(#{close} OR delivered+#{qty}=qty),delivered=delivered+#{qty} WHERE id=#{id} AND closed=0
+  </update>
+  <update id="unlink">
+    UPDATE biz_inv_allocation SET closed=1 WHERE reservation_id=#{hold} AND closed=0
+  </update>
+  <select id="buyers" resultType="long">
+    SELECT DISTINCT o.operator_id FROM biz_inv_allocation a JOIN biz_pur_order_line l ON l.id=a.order_line_id
+    JOIN biz_pur_order o ON o.id=l.order_id WHERE a.reservation_id=#{hold} AND a.closed=0
+  </select>
+  <insert id="countStart">
+    INSERT INTO biz_inv_count(code,sku_id,batch_id,material_id,defect_id,snapshot,snapshot_flow,state,operator_id,product_snapshot)
+    <choose><when test="c.defective">
+    SELECT #{c.code},d.sku_id,d.batch_id,NULL,d.id,d.qty,COALESCE((SELECT MAX(id) FROM biz_inv_defect_log WHERE defect_id=d.id),0),'OPEN',#{user},CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格'))
+    FROM biz_inv_defect d JOIN biz_prd_sku s ON s.id=d.sku_id JOIN biz_prd_spu p ON p.id=s.spu_id WHERE d.state='STORE'
+    <if test="c.batchId!=null">AND d.batch_id=#{c.batchId}</if>
+    </when><otherwise>
+    SELECT #{c.code},b.sku_id,b.id,m.id,NULL,COALESCE(m.qty,b.qty),COALESCE((SELECT MAX(id) FROM biz_inv_flow WHERE batch_id=b.id),0),'OPEN',#{user},CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格'))
+    FROM biz_inv_batch b JOIN biz_prd_sku s ON b.sku_id=s.id JOIN biz_prd_spu p ON s.spu_id=p.id
+    LEFT JOIN biz_inv_material m ON b.id=m.batch_id WHERE b.qty>0 AND (m.id IS NULL OR m.qty>0)
+    <if test="c.batchId!=null">AND b.id=#{c.batchId}</if>
+    </otherwise></choose>
+    <if test="c.skuId!=null">AND s.id=#{c.skuId}</if>
+    <if test="c.categoryId!=null">AND p.category_id=#{c.categoryId}</if>
+  </insert>
+  <select id="snapshot" resultType="com.xsdq.polaris.application.inventory.dto.StockCountSnapshotDTO">
+    SELECT id,code,sku_id,batch_id,material_id,defect_id,snapshot,snapshot_flow,created_at,state FROM biz_inv_count WHERE id=#{id} FOR UPDATE
+  </select>
+  <update id="countFinish">
+    UPDATE biz_inv_count SET state='CLOSED',expected=#{expected},actual=#{actual},counted_at=#{at},reason=#{reason},operator_id=#{user}
+    WHERE id=#{id} AND state='OPEN'
+  </update>
+  <select id="delta" resultType="java.math.BigDecimal">
+    SELECT COALESCE(SUM(qty),0) FROM biz_inv_flow WHERE batch_id=#{b.batchId} AND id>#{b.snapshotFlow}
+    <if test="b.materialId!=null">AND material_id=#{b.materialId}</if> AND created_at &lt;= #{at}
+  </select>
+  <select id="now" resultType="java.time.LocalDateTime">
+    SELECT NOW(6)
+  </select>
+  <select id="defect" resultType="com.xsdq.polaris.domain.inventory.model.defect.Defect">
+    SELECT id,sku_id,batch_id,supplier_id,qty,cost,state FROM biz_inv_defect WHERE id=#{id} FOR UPDATE
+  </select>
+  <select id="defectChanged" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM biz_inv_defect_log WHERE defect_id=#{b.defectId} AND id>#{b.snapshotFlow})
+  </select>
+  <insert id="defectStart">
+    INSERT INTO biz_inv_defect(code,sku_id,batch_id,supplier_id,source,reference_no,qty,cost,state,reason,operator_id,product_snapshot)
+    VALUES(#{code},#{d.skuId},#{d.batchId},#{d.supplierId},#{source},#{ref},#{d.qty},#{d.cost},#{d.state},#{reason},#{user},
+      (SELECT CONCAT_WS(' · ',p.name,NULLIF(s.spec,'默认规格')) FROM biz_prd_sku s JOIN biz_prd_spu p ON s.spu_id=p.id WHERE s.id=#{d.skuId}))
+  </insert>
+  <update id="defectUpdate">
+    UPDATE biz_inv_defect SET state=#{d.state},supplier_id=#{d.supplierId},qty=#{d.qty},cost=#{d.cost} WHERE id=#{d.id}
+  </update>
+  <insert id="defectLog">
+    INSERT INTO biz_inv_defect_log(defect_id,action,qty,amount,reason,operator_id) VALUES(#{id},#{action},#{qty},#{amount},#{reason},#{user})
+  </insert>
+  <select id="flow" resultType="com.xsdq.polaris.application.inventory.dto.StockFlowDTO">
+    SELECT f.id,f.batch_id,f.material_id,f.action,f.reference_no,f.qty,f.cost,
+    (SELECT MAX(t.id) FROM biz_inv_flow t WHERE t.batch_id=f.batch_id),EXISTS(SELECT 1 FROM biz_inv_reversal WHERE original_flow_id=f.id)
+    FROM biz_inv_flow f WHERE f.id=#{id}
+  </select>
+  <insert id="reverse">
+    INSERT INTO biz_inv_reversal(original_flow_id,operation_id) SELECT #{id},id FROM biz_inv_operation WHERE code=#{code}
+  </insert>
+  <select id="source" resultType="long">
+    SELECT supplier_id FROM biz_inv_batch WHERE id=#{batchId}
+  </select>
+  <select id="openingFlows" resultType="long">
+    SELECT id FROM biz_inv_flow WHERE reference_no=#{code} AND action IN ('OPENING','ISSUE','CORRECT','GAIN','LOSS') ORDER BY batch_id,id DESC
+  </select>
+
+  <select id="affected" resultType="boolean">
+    SELECT EXISTS(SELECT 1 FROM biz_inv_flow WHERE batch_id=#{batch} AND action!='RECEIPT')
+      OR EXISTS(SELECT 1 FROM biz_inv_count WHERE batch_id=#{batch})
+      OR EXISTS(SELECT 1 FROM biz_inv_reservation WHERE batch_id=#{batch})
+      OR EXISTS(SELECT 1 FROM biz_inv_allocation WHERE order_line_id=#{line})
+  </select>
+</mapper>
