@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.ProfileMapper">
+  <!-- 属性定义、模板和商品编辑共用配置锁，防止校验期间新增不兼容的引用。 -->
+  <select id="lockCatalog" resultType="int">SELECT id FROM biz_prd_catalog_lock WHERE id=1 FOR UPDATE</select>
+  <select id="attributes" resultType="com.xsdq.polaris.infrastructure.mapper.ProfileMapper$Document">
+    SELECT attribute_key AS reference, payload, version FROM biz_prd_attribute ORDER BY id
+  </select>
+  <select id="templates" resultType="com.xsdq.polaris.infrastructure.mapper.ProfileMapper$Document">
+    SELECT CAST(category_id AS CHAR) AS reference, payload, version FROM biz_prd_template
+  </select>
+  <select id="profiles" resultType="com.xsdq.polaris.infrastructure.mapper.ProfileMapper$Document">
+    SELECT CAST(spu_id AS CHAR) AS reference, payload, 0 AS version FROM biz_prd_profile
+  </select>
+  <select id="profile" resultType="string">SELECT payload FROM biz_prd_profile WHERE spu_id=#{id}</select>
+  <select id="usage" resultType="com.xsdq.polaris.application.product.dto.product.SpecificationImpactDTO">
+    SELECT s.id sku_id,
+      (SELECT COUNT(*) FROM biz_pur_order_line WHERE sku_id=s.id)+(SELECT COUNT(*) FROM biz_pur_receipt_line WHERE sku_id=s.id) purchases,
+      (SELECT COUNT(*) FROM biz_inv_batch b JOIN biz_inv_flow f ON f.batch_id=b.id WHERE b.sku_id=s.id) flows,
+      (SELECT COUNT(*) FROM biz_inv_batch WHERE sku_id=s.id)+(SELECT COUNT(*) FROM biz_inv_reservation WHERE sku_id=s.id)
+      +(SELECT COUNT(*) FROM biz_inv_count WHERE sku_id=s.id)+(SELECT COUNT(*) FROM biz_inv_defect WHERE sku_id=s.id) other
+    FROM biz_prd_sku s <if test="spuId!=null">WHERE s.spu_id=#{spuId}</if>
+  </select>
+  <insert id="insertAttribute">INSERT INTO biz_prd_attribute(attribute_key,name,payload) VALUES(#{doc.reference},#{name},#{doc.payload})</insert>
+  <update id="updateAttribute">UPDATE biz_prd_attribute SET name=#{name},payload=#{doc.payload},version=version+1
+    WHERE attribute_key=#{doc.reference} AND version=#{doc.version}</update>
+  <insert id="insertTemplate">INSERT INTO biz_prd_template(category_id,payload) VALUES(#{reference},#{payload})</insert>
+  <update id="updateTemplate">UPDATE biz_prd_template SET payload=#{payload},version=version+1 WHERE category_id=#{reference} AND version=#{version}</update>
+  <insert id="saveProfile">INSERT INTO biz_prd_profile(spu_id,payload) VALUES(#{id},#{data}) ON DUPLICATE KEY UPDATE payload=#{data}</insert>
+  <insert id="correct">INSERT INTO biz_prd_correction(sku_id,before_profile,after_profile,reason,operator_id)
+    VALUES(#{id},#{before},#{after},#{reason},#{operator})</insert>
+</mapper>
