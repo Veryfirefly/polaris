@@ -3,6 +3,7 @@
  */
 import { constantRouterMap } from '@/config/router.config'
 import { generatorDynamicRouter } from '@/router/generator-routers'
+import { menuIcon } from '@/components/IconSelector/menuIcons'
 
 const permission = {
   state: {
@@ -11,6 +12,14 @@ const permission = {
     menus: []
   },
   mutations: {
+    SET_MENU_ICON: (state, change) => {
+      const update = menus => menus.some(item => {
+        if (item.name !== change.name) return item.children && update(item.children)
+        item.meta.icon = menuIcon(change)
+        return true
+      })
+      update(state.menus)
+    },
     SET_ROUTERS: (state, { routers, menus }) => {
       state.menus = menus
       state.addRouters = routers

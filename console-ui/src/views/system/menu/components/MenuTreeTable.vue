@@ -25,7 +25,7 @@
               <svg v-if="node.type === 2" class="api-icon" viewBox="0 0 18 18" aria-hidden="true">
                 <path d="M5 5L1 9l4 4M13 5l4 4-4 4M11 2L7 16" fill="none" stroke="currentColor" stroke-width="1.4" />
               </svg>
-              <a-icon v-else class="node-icon" :type="isExternalLink(node.path) ? 'link' : icons[node.type]" />
+              <a-icon v-else class="node-icon" v-bind="nodeIcon(node)" />
               <span :title="node.title">{{ node.title }}</span>
               <small v-if="isExternalLink(node.path)">外链</small>
               <small v-else-if="node.type === 1">{{ node.childCount }} 个接口</small>
@@ -61,6 +61,7 @@
 import HttpMethodTag from '../../components/HttpMethodTag'
 import ResourceTypeTag from '../../components/ResourceTypeTag'
 import { isExternalLink } from '@/router/navigation'
+import { menuIcon } from '@/components/IconSelector/menuIcons'
 import { icons } from '../tree'
 
 export default {
@@ -74,13 +75,17 @@ export default {
   },
   methods: {
     isExternalLink,
+    nodeIcon (node) {
+      const icon = menuIcon(node) || (isExternalLink(node.path) ? 'link' : icons[node.type])
+      return typeof icon === 'string' ? { type: icon } : { component: icon }
+    },
     canEdit (node) {
       if (this.admin) return true
       if (node.type === 2) return false
       return !isExternalLink(node.path) || this.$store.getters.roles.includes(node.permissionCode)
     }
   },
-  data: () => ({ icons, titles: ['名称', '类型', '路由 / 请求路径', '关联权限码', '排序', '操作'] })
+  data: () => ({ titles: ['名称', '类型', '路由 / 请求路径', '关联权限码', '排序', '操作'] })
 }
 </script>
 
