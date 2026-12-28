@@ -1,13 +1,13 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.xsdq.polaris.application.audit.AuditFacts;
+import com.xsdq.polaris.application.audit.capture.AuditFacts;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.application.dto.PermissionDTO;
-import com.xsdq.polaris.application.dto.RoleDTO;
-import com.xsdq.polaris.application.dto.UserDTO;
-import com.xsdq.polaris.application.service.AuthAppService;
+import com.xsdq.polaris.application.identity.dto.permission.PermissionDTO;
+import com.xsdq.polaris.application.identity.dto.role.RoleDTO;
+import com.xsdq.polaris.application.identity.dto.user.UserDTO;
+import com.xsdq.polaris.application.identity.service.AuthAppService;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 

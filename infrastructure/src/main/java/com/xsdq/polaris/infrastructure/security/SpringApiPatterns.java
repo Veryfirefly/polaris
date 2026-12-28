@@ -1,7 +1,7 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.xsdq.polaris.application.security.ApiPatternPolicy;
-import com.xsdq.polaris.domain.model.resource.BackendURI;
+import com.xsdq.polaris.application.identity.port.ApiPatternPolicy;
+import com.xsdq.polaris.domain.identity.model.resource.BackendURI;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;

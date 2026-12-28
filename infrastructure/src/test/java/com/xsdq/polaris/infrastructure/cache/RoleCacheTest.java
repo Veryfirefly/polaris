@@ -8,11 +8,11 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.Role;
-import com.xsdq.polaris.domain.model.role.RoleEntity;
-import com.xsdq.polaris.domain.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.role.Role;
+import com.xsdq.polaris.domain.identity.model.role.RoleEntity;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
 
 import org.junit.Test;
 

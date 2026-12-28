@@ -1,6 +1,6 @@
 package com.xsdq.polaris.console.web;
 
-import com.xsdq.polaris.application.audit.AuditFacts;
+import com.xsdq.polaris.application.audit.capture.AuditFacts;
 import com.xsdq.polaris.common.errors.BizCode;
 import com.xsdq.polaris.common.errors.BizException;
 import com.xsdq.polaris.common.response.Response;

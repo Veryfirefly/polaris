@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Optional;
 
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.TenantPermission;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.repository.TenantPermissionRepository;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantPermission;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantId;
+import com.xsdq.polaris.domain.identity.repository.TenantPermissionRepository;
 import com.xsdq.polaris.infrastructure.mapper.TenantPermissionMapper;
 import com.xsdq.polaris.infrastructure.persistence.TenantPermissionPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.TenantPermissionAssembler;

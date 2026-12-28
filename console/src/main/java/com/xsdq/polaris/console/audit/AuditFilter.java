@@ -1,7 +1,7 @@
 package com.xsdq.polaris.console.audit;
 
-import com.xsdq.polaris.application.audit.AuditFacts;
-import com.xsdq.polaris.application.dto.ApiPermissionDTO;
+import com.xsdq.polaris.application.audit.capture.AuditFacts;
+import com.xsdq.polaris.application.identity.dto.permission.ApiPermissionDTO;
 import com.xsdq.polaris.common.response.Response;
 import com.xsdq.polaris.console.web.LoginRequest;
 import com.xsdq.polaris.infrastructure.audit.AuditEvent;

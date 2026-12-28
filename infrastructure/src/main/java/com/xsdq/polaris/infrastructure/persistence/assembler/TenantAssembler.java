@@ -1,8 +1,8 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.tenant.Tenant;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.model.tenant.TenantStatus;
+import com.xsdq.polaris.domain.identity.model.tenant.Tenant;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantId;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantStatus;
 import com.xsdq.polaris.infrastructure.persistence.TenantPO;
 
 public class TenantAssembler {

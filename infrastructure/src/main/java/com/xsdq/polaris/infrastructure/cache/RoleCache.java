@@ -11,19 +11,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.Role;
-import com.xsdq.polaris.domain.model.role.RoleEntity;
-import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.model.role.RoleStatus;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.role.Role;
+import com.xsdq.polaris.domain.identity.model.role.RoleEntity;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.model.role.RoleStatus;
 
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 
 /**
  * Redis cache of the {@link Role} entries queried through {@code RoleRepository}, the persistence
- * behind {@link com.xsdq.polaris.infrastructure.repository.cache.CachingRoleRepository}.
+ * behind {@link com.xsdq.polaris.infrastructure.repository.decorator.CachingRoleRepository}.
  *
  * <p>Key layout:
  *

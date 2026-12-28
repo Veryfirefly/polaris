@@ -9,13 +9,13 @@ import java.util.stream.Collectors;
 
 import javax.crypto.SecretKey;
 
-import com.xsdq.polaris.application.dto.PermissionDTO;
-import com.xsdq.polaris.application.dto.RoleDTO;
-import com.xsdq.polaris.application.service.PermissionAppService;
-import com.xsdq.polaris.application.service.SessionAppService;
-import com.xsdq.polaris.domain.model.user.User;
-import com.xsdq.polaris.domain.model.user.UserId;
-import com.xsdq.polaris.domain.repository.UserRepository;
+import com.xsdq.polaris.application.identity.dto.permission.PermissionDTO;
+import com.xsdq.polaris.application.identity.dto.role.RoleDTO;
+import com.xsdq.polaris.application.identity.service.PermissionAppService;
+import com.xsdq.polaris.application.identity.service.SessionAppService;
+import com.xsdq.polaris.domain.identity.model.user.User;
+import com.xsdq.polaris.domain.identity.model.user.UserId;
+import com.xsdq.polaris.domain.identity.repository.UserRepository;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import com.xsdq.polaris.infrastructure.security.autoconfigure.PolarisSecurityProperties;
 import io.jsonwebtoken.Claims;

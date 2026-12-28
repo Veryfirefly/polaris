@@ -5,8 +5,8 @@ import org.springframework.web.util.ServletRequestPathUtils;
 import org.springframework.web.util.pattern.PathPattern;
 import java.util.function.Supplier;
 
-import com.xsdq.polaris.application.dto.ApiPermissionDTO;
-import com.xsdq.polaris.application.service.AuthorizationAppService;
+import com.xsdq.polaris.application.identity.dto.permission.ApiPermissionDTO;
+import com.xsdq.polaris.application.identity.service.AuthorizationAppService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

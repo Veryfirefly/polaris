@@ -3,13 +3,13 @@ package com.xsdq.polaris.infrastructure.persistence.assembler;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.model.user.Account;
-import com.xsdq.polaris.domain.model.user.Email;
-import com.xsdq.polaris.domain.model.user.Password;
-import com.xsdq.polaris.domain.model.user.User;
-import com.xsdq.polaris.domain.model.user.UserId;
-import com.xsdq.polaris.domain.model.user.UserStatus;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.model.user.Account;
+import com.xsdq.polaris.domain.identity.model.user.Email;
+import com.xsdq.polaris.domain.identity.model.user.Password;
+import com.xsdq.polaris.domain.identity.model.user.User;
+import com.xsdq.polaris.domain.identity.model.user.UserId;
+import com.xsdq.polaris.domain.identity.model.user.UserStatus;
 import com.xsdq.polaris.infrastructure.persistence.UserPO;
 
 /**

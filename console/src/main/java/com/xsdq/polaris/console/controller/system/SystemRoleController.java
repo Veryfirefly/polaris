@@ -4,13 +4,13 @@ import com.xsdq.polaris.console.audit.AuditOperation;
 
 import java.util.List;
 
-import com.xsdq.polaris.application.command.AssignRolePermissionsCommand;
-import com.xsdq.polaris.application.command.ChangeRoleStatusCommand;
-import com.xsdq.polaris.application.command.CreateRoleCommand;
-import com.xsdq.polaris.application.command.UpdateRoleCommand;
-import com.xsdq.polaris.application.dto.RoleRecordDTO;
-import com.xsdq.polaris.application.query.RetrieveRoleQuery;
-import com.xsdq.polaris.application.service.RoleAppService;
+import com.xsdq.polaris.application.identity.command.role.AssignRolePermissionsCommand;
+import com.xsdq.polaris.application.identity.command.role.ChangeRoleStatusCommand;
+import com.xsdq.polaris.application.identity.command.role.CreateRoleCommand;
+import com.xsdq.polaris.application.identity.command.role.UpdateRoleCommand;
+import com.xsdq.polaris.application.identity.dto.role.RoleRecordDTO;
+import com.xsdq.polaris.application.identity.query.RetrieveRoleQuery;
+import com.xsdq.polaris.application.identity.service.RoleAppService;
 import com.xsdq.polaris.common.response.PageResponse;
 import com.xsdq.polaris.common.response.Response;
 

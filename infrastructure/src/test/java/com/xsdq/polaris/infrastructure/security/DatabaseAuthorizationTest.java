@@ -1,8 +1,8 @@
 package com.xsdq.polaris.infrastructure.security;
 
-import com.xsdq.polaris.application.dto.ApiPermissionDTO;
-import com.xsdq.polaris.application.service.AuthorizationAppService;
-import com.xsdq.polaris.domain.model.resource.BackendURI;
+import com.xsdq.polaris.application.identity.dto.permission.ApiPermissionDTO;
+import com.xsdq.polaris.application.identity.service.AuthorizationAppService;
+import com.xsdq.polaris.domain.identity.model.resource.BackendURI;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.Test;
 import org.springframework.http.server.RequestPath;

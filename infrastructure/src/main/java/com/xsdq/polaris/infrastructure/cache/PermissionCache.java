@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.xsdq.polaris.domain.model.role.Permission;
-import com.xsdq.polaris.domain.model.role.PermissionEntity;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.PermissionStatus;
+import com.xsdq.polaris.domain.identity.model.permission.Permission;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionEntity;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionStatus;
 
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -21,7 +21,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 /**
  * Redis cache of the fine-grained {@link Permission} entries queried through {@code
  * PermissionRepository}, the persistence behind {@link
- * com.xsdq.polaris.infrastructure.repository.cache.CachingPermissionRepository}.
+ * com.xsdq.polaris.infrastructure.repository.decorator.CachingPermissionRepository}.
  *
  * <p>Key layout:
  *

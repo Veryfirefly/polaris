@@ -1,14 +1,14 @@
 package com.xsdq.polaris.infrastructure.persistence.assembler;
 
-import com.xsdq.polaris.domain.model.resource.Resource;
-import com.xsdq.polaris.domain.model.resource.BackendResource;
-import com.xsdq.polaris.domain.model.resource.BackendURI;
-import com.xsdq.polaris.domain.model.resource.FrontendResource;
-import com.xsdq.polaris.domain.model.resource.FrontendURI;
-import com.xsdq.polaris.domain.model.resource.ResourceId;
-import com.xsdq.polaris.domain.model.resource.ResourceName;
-import com.xsdq.polaris.domain.model.resource.ResourceType;
-import com.xsdq.polaris.domain.model.role.PermissionId;
+import com.xsdq.polaris.domain.identity.model.resource.Resource;
+import com.xsdq.polaris.domain.identity.model.resource.BackendResource;
+import com.xsdq.polaris.domain.identity.model.resource.BackendURI;
+import com.xsdq.polaris.domain.identity.model.resource.FrontendResource;
+import com.xsdq.polaris.domain.identity.model.resource.FrontendURI;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceId;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceName;
+import com.xsdq.polaris.domain.identity.model.resource.ResourceType;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
 import com.xsdq.polaris.infrastructure.persistence.MenuPO;
 
 /**

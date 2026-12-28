@@ -2,24 +2,24 @@ package com.xsdq.verification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xsdq.polaris.PolarisApplication;
-import com.xsdq.polaris.application.audit.AuditFacts;
-import com.xsdq.polaris.application.command.AssignRolePermissionsCommand;
-import com.xsdq.polaris.application.service.RoleAppService;
+import com.xsdq.polaris.application.audit.capture.AuditFacts;
+import com.xsdq.polaris.application.identity.command.role.AssignRolePermissionsCommand;
+import com.xsdq.polaris.application.identity.service.RoleAppService;
 import com.xsdq.polaris.infrastructure.audit.AuditEvent;
 import com.xsdq.polaris.infrastructure.mapper.AuditTaskMapper;
-import com.xsdq.polaris.application.command.ChangeUserStatusCommand;
-import com.xsdq.polaris.application.command.CreateRoleCommand;
-import com.xsdq.polaris.application.command.CreateUserCommand;
-import com.xsdq.polaris.application.command.SavePermissionCommand;
-import com.xsdq.polaris.application.service.PermissionManagementService;
-import com.xsdq.polaris.application.service.SessionAppService;
-import com.xsdq.polaris.application.service.UserAppService;
+import com.xsdq.polaris.application.identity.command.user.ChangeUserStatusCommand;
+import com.xsdq.polaris.application.identity.command.role.CreateRoleCommand;
+import com.xsdq.polaris.application.identity.command.user.CreateUserCommand;
+import com.xsdq.polaris.application.identity.command.permission.SavePermissionCommand;
+import com.xsdq.polaris.application.identity.service.PermissionManagementAppService;
+import com.xsdq.polaris.application.identity.service.SessionAppService;
+import com.xsdq.polaris.application.identity.service.UserAppService;
 import com.xsdq.polaris.application.transaction.WriteTransaction;
 import com.xsdq.polaris.common.errors.BizException;
-import com.xsdq.polaris.domain.model.role.PermissionId;
-import com.xsdq.polaris.domain.model.role.RoleId;
-import com.xsdq.polaris.domain.repository.PermissionRepository;
-import com.xsdq.polaris.domain.repository.RoleRepository;
+import com.xsdq.polaris.domain.identity.model.permission.PermissionId;
+import com.xsdq.polaris.domain.identity.model.role.RoleId;
+import com.xsdq.polaris.domain.identity.repository.PermissionRepository;
+import com.xsdq.polaris.domain.identity.repository.RoleRepository;
 import com.xsdq.polaris.infrastructure.cache.RoleCache;
 import com.xsdq.polaris.infrastructure.cache.UserDetailsCache;
 import com.xsdq.polaris.infrastructure.mapper.CleanupTaskMapper;
@@ -363,7 +363,7 @@ public class TransactionProductionIT {
   public void grantAndBothInvalidationsFollowTheOuterCommit() throws Exception {
     asAdmin();
     try {
-      var service = context.getBean(PermissionManagementService.class);
+      var service = context.getBean(PermissionManagementAppService.class);
       var roles = context.getBean(RoleRepository.class);
       var permissions = context.getBean(PermissionRepository.class);
       var cache = context.getBean(RoleCache.class);

@@ -1,6 +1,6 @@
 package com.xsdq.polaris.application.security;
 
-import com.xsdq.polaris.domain.model.user.UserId;
+import com.xsdq.polaris.domain.identity.model.user.UserId;
 
 public interface OperatorContext {
   UserId currentId();

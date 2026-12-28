@@ -1,7 +1,7 @@
 package com.xsdq.polaris.console.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xsdq.polaris.application.audit.AuditFacts;
+import com.xsdq.polaris.application.audit.capture.AuditFacts;
 import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Proxy;
 import java.util.*;

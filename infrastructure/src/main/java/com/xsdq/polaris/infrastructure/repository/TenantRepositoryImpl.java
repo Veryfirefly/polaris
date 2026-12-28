@@ -1,8 +1,8 @@
 package com.xsdq.polaris.infrastructure.repository;
 
-import com.xsdq.polaris.domain.model.tenant.Tenant;
-import com.xsdq.polaris.domain.model.tenant.TenantId;
-import com.xsdq.polaris.domain.repository.TenantRepository;
+import com.xsdq.polaris.domain.identity.model.tenant.Tenant;
+import com.xsdq.polaris.domain.identity.model.tenant.TenantId;
+import com.xsdq.polaris.domain.identity.repository.TenantRepository;
 import com.xsdq.polaris.infrastructure.mapper.TenantMapper;
 import com.xsdq.polaris.infrastructure.persistence.TenantPO;
 import com.xsdq.polaris.infrastructure.persistence.assembler.TenantAssembler;
