@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xsdq.polaris.infrastructure.mapper.LoginLogMapper">
+    <sql id="summary">
+        id, create_time, request_id, account, event_type,
+        ip_addr, country, province, city, result
+    </sql>
+    <sql id="filtered">
+        FROM audit_user_login_history
+        <where>
+            <include refid="com.xsdq.polaris.infrastructure.mapper.AuditSqlFragments.commonFilters"/>
+            <if test="q.keyword != null and q.keyword != ''">AND INSTR(account, #{q.keyword}) > 0</if>
+            <if test="q.eventType != null and q.eventType != ''">AND event_type = #{q.eventType}</if>
+        </where>
+    </sql>
+    <select id="list" resultType="com.xsdq.polaris.application.audit.dto.LoginLogSummaryDTO">
+        <bind name="offset" value="q.offset()"/>
+        SELECT <include refid="summary"/> <include refid="filtered"/>
+        ORDER BY create_time DESC, id DESC LIMIT #{q.size} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filtered"/>
+    </select>
+    <select id="detail" resultType="com.xsdq.polaris.application.audit.dto.LoginLogDetailDTO">
+        SELECT <include refid="summary"/>, event_id, user_id, operator_id, failure_reason, user_agent,
+               device_type, os, os_version, platform, browser, browser_version, engine, engine_version, district, isp
+        FROM audit_user_login_history WHERE id = #{id}
+    </select>
+</mapper>

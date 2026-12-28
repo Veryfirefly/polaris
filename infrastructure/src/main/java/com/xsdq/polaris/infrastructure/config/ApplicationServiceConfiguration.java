@@ -1,7 +1,8 @@
 package com.xsdq.polaris.infrastructure.config;
 
-import com.xsdq.polaris.application.audit.AuditLogReader;
-import com.xsdq.polaris.application.audit.AuditQueryService;
+import com.xsdq.polaris.application.audit.port.LoginLogReader;
+import com.xsdq.polaris.application.audit.port.OperationLogReader;
+import com.xsdq.polaris.application.audit.service.AuditQueryAppService;
 import com.xsdq.polaris.application.identity.port.ApiPatternPolicy;
 import com.xsdq.polaris.application.identity.port.PasswordEncryptor;
 import com.xsdq.polaris.application.identity.port.SessionCleanup;
@@ -37,8 +38,8 @@ import org.springframework.context.annotation.Configuration;
 public class ApplicationServiceConfiguration {
 
 	@Bean
-	public AuditQueryService auditQueryService(AuditLogReader reader) {
-		return new AuditQueryService(reader);
+	public AuditQueryAppService auditQueryService(LoginLogReader logins, OperationLogReader operations) {
+		return new AuditQueryAppService(logins, operations);
 	}
 
 	@Bean

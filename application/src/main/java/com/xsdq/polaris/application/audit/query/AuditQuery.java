@@ -1,4 +1,4 @@
-package com.xsdq.polaris.application.audit;
+package com.xsdq.polaris.application.audit.query;
 
 import java.time.LocalDate;
 

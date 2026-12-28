@@ -1,6 +1,6 @@
 package com.xsdq.polaris.infrastructure.mapper;
 
-import com.xsdq.polaris.infrastructure.audit.AuditEvent;
+import com.xsdq.polaris.application.audit.event.AuditEvent;
 import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
