@@ -279,3 +279,7 @@ CREATE TABLE IF NOT EXISTS infra_cleanup_task (
     CONSTRAINT chk_cleanup_kind CHECK (kind IN ('SESSION','ROLE','PERMISSION')),
     CONSTRAINT chk_cleanup_state CHECK (state IN ('PENDING','RUNNING','DONE','FAILED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事务提交后的会话和缓存清理任务';
+SOURCE dev/products-schema.sql
+SOURCE dev/procurement-schema.sql
+SOURCE dev/inventory-schema.sql
+SOURCE dev/products-v2-schema.sql

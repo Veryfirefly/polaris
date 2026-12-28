@@ -24,4 +24,8 @@ ON DUPLICATE KEY UPDATE create_by = sys_user_role_relation.create_by;
 
 SOURCE dev/system-resources.sql
 SOURCE dev/audit-resources.sql
+SOURCE dev/products-resources.sql
+SOURCE dev/procurement-resources.sql
+SOURCE dev/inventory-resources.sql
+SOURCE dev/products-v2-resources.sql
 COMMIT;

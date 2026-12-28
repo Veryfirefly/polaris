@@ -1,6 +1,38 @@
-# 菜单、授权、会话与审计升级
+# Polaris 数据库升级
 
-适用于 MySQL 8。升级前备份并验证恢复，暂停旧版应用的全部写入。先在隔离的数据库副本验证。脚本指向 `polaris`，从仓库根目录使用支持 SOURCE 的 mysql 客户端，按批处理模式遇错即停，禁止使用 --force。
+## 008 商品档案与分类模板
+
+仅适用于已完成 007 且尚无商品交易数据的环境。新安装已包含本次变更。现有自由文本规格不能自动推断为结构化属性，本脚本遇到已有商品会拒绝执行。不要用此方案直接升级有正式交易的库。
+
+1. 停止写入，核对目标库，完整备份并在独立实例试恢复。MySQL 的 DDL 会隐式提交，任何一步失败先核对已执行的语句，避免直接重跑。
+2. 核对商品管理员的原有授权及新菜单、接口路径和权限码。新增权限仅分配给系统管理员。若普通角色已有分类或品牌维护权限，需先评估新增查看权限的依赖。
+3. 以项目根目录为当前目录，在已选定目标库的 MySQL 批处理会话中设置有效的 `@operator_id`，执行 `SOURCE dev/migrations/008-product-profiles.sql`。脚本不包含业务数据清理。自动化执行时将各 SOURCE 展开为同一输入流，任何 SQL 报错立即停止。
+4. 确认三个菜单、12 个商品权限及 12 个商品接口均已登记。启动配套服务，检查管理员角色与两项更名权限的缓存清理任务完成，重新登录后验证菜单与权限。旧版前端不兼容新版商品保存接口。
+
+隔离验证可运行 `dev/verify-business.ps1`。验证脚本会创建合成业务数据，禁止在日常验收库或正式库中运行。
+
+## 005 至 007 商品、采购和库存
+
+仅适用于已完成 004 的旧库。新安装从仓库根目录加载 `dev/schema.sql`，创建首位管理员账号、设置 `@operator_id` 后再加载 `dev/data.sql`。两条路径二选一。
+
+1. 先停止写入、备份并在隔离副本上验证恢复。检查数据库名称、活动的系统管理员及其成员、同名路由和权限码冲突。业务迁移不含 USE，由调用者明确指定目标库。
+2. 使用 MySQL 8 客户端，在仓库根目录以同一批处理会话执行以下脚本。将示例中的占位符替换为已核对的库名及启用的系统管理员用户 ID。遇错立即停止，禁止使用 `--force`。
+
+```sql
+USE <已核对的目标数据库>;
+SET @operator_id = <系统管理员用户ID>;
+SOURCE dev/migrations/005-products.sql
+SOURCE dev/migrations/006-procurement.sql
+SOURCE dev/migrations/007-inventory.sql
+```
+
+3. 005 创建商品主数据，006 包含收货所需批次、材料和流水，007 添加预占、盘点、不良品、通知与冲销。当前应用跨这三个版本检查库存和采购分配，全部完成后再部署。DDL 会隐式提交，不能依靠 ROLLBACK 撤销整组迁移。意外中断先恢复备份和旧应用，不可直接重跑。
+4. 核对新增的 26 张业务表、30 个 `biz:` 权限和 32 个 API 菜单。新权限仅授予系统管理员。重新登录核对导航，再按职责分配。采购查询包含进价，库存成本查询另行授权。
+5. [业务验收与限制](../../docs/business/validation.md) 中的脚本会写入合成单据，仅用于隔离实例。不得在日常库或生产库执行。
+
+## 000 至 004 历史升级说明
+
+适用于 MySQL 8。升级前备份并验证恢复，暂停旧版应用的全部写入。先在隔离的数据库副本验证。历史脚本指向 `polaris`，从仓库根目录使用支持 SOURCE 的 mysql 客户端，按批处理模式遇错即停，禁止使用 --force。
 
 ## 先识别旧库版本
 
@@ -90,10 +122,10 @@ WHERE id = @task_id AND state = 'FAILED' AND payload IS NOT NULL;
 
 `TransactionProductionIT` 会写入合成数据、制造死锁、停止测试应用的 Redis 连接并模拟任务失败。只能连接本机单独创建的空白 MySQL 8 和 Redis 实例。使用非默认映射端口、临时 MySQL root 口令和无密码的隔离 Redis，端口只绑定回环地址。不要指向共享环境。
 
-从仓库根目录通过 mysql 客户端在临时实例依次加载 `dev/schema.sql` 和 `console/src/test/resources/verification/fixtures.sql`。在当前进程设置环境变量 `POLARIS_TEST_MYSQL_PORT`、`POLARIS_TEST_REDIS_PORT`、`POLARIS_TEST_PASSWORD`，可选设置 `POLARIS_TEST_XDB` 指向测试用 IPv4 离线库，然后执行下列命令。测试后仅清理本次创建的实例及其数据卷。
+从仓库根目录通过 mysql 客户端在临时实例依次加载 `dev/schema.sql` 和 `console/src/test/resources/verification/fixtures.sql`。在当前进程设置环境变量 `POLARIS_TEST_MYSQL_PORT`、`POLARIS_TEST_REDIS_PORT`、`POLARIS_TEST_PASSWORD`，可选设置 `POLARIS_TEST_XDB` 指向测试用 IPv4 离线库，然后执行下列命令。`BusinessCollaborationIT` 验证商品、采购和库存跨领域事务，会创建测试商品、订单和库存记录。两套测试各自启动和关闭 Spring 应用，使用独立 JVM 避免复用已关闭的 Web 类加载器。测试后仅清理本次创建的实例及其数据卷。
 
 ```powershell
-.\mvnw.cmd -pl console -am test "-Dtest=TransactionProductionIT" "-Dsurefire.failIfNoSpecifiedTests=false"
+.\mvnw.cmd -pl console -am test "-DreuseForks=false" "-Dtest=BusinessCollaborationIT,TransactionProductionIT" "-Dsurefire.failIfNoSpecifiedTests=false"
 ```
 
 ## 全新安装
